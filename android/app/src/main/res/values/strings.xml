@@ -248,7 +248,6 @@
     <string name="popup_date">Date</string>
     <string name="popup_no_date">No date</string>
     <string name="popup_labels">Labels</string>
-    <string name="popup_no_labels">None</string>
     <string name="popup_row_description">%1$s: %2$s. Tap to change.</string>
     <string name="popup_project_description">Project: %1$s. Tap to move the task.</string>
     <string name="popup_move_to">Move to</string>
@@ -259,6 +258,11 @@
     <string name="popup_save_failed">Not saved: no connection to the server. Try again, or go back once more to discard your changes.</string>
     <string name="popup_discarded">Changes not saved</string>
     <string name="popup_save_failed_later">Your changes to the task were not saved: no connection to the server</string>
+    <string name="popup_more">More options</string>
+    <string name="popup_add_subtask">Add subtask</string>
+    <string name="popup_add_comment">Add a comment</string>
+    <string name="popup_reminders">Reminders</string>
+    <string name="popup_in_app_description">%1$s. Opens the task in the app.</string>
     <plurals name="popup_comments">
         <item quantity="one">%d comment</item>
         <item quantity="other">%d comments</item>

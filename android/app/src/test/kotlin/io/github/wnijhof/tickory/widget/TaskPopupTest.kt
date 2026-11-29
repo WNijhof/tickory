@@ -5,7 +5,6 @@ import android.view.View
 import android.view.inputmethod.EditorInfo
 import android.widget.Button
 import android.widget.EditText
-import android.widget.LinearLayout
 import android.widget.TextView
 import io.github.wnijhof.tickory.R
 import io.github.wnijhof.tickory.core.ApiClient
@@ -42,6 +41,7 @@ class TaskPopupTest : WidgetTestBase() {
             task("t1", due = "2026-11-26T09:00", content = "Tandarts bellen", priority = 2, labels = listOf("l1")).copy(description = "Nummer in de mail"),
             task("t2", content = "Gedeelde taak", project = "gedeeld"),
             task("t3", content = "Lang").copy(description = null, hasDescription = true),
+            task("t4", content = "Kaal").copy(description = ""),
         ),
         projects = listOf(project("inbox-project", "Inbox"), project("werk", "Werk", order = "a"), project("gedeeld", "Gedeeld", readOnly = true, order = "b")),
         labels = listOf(WidgetLabel("l1", "bellen"), WidgetLabel("l2", "thuis")),
@@ -74,9 +74,7 @@ class TaskPopupTest : WidgetTestBase() {
     private val TaskPopupActivity.titleField get() = findViewById<EditText>(R.id.popup_content)
     private val TaskPopupActivity.description get() = findViewById<EditText>(R.id.popup_description)
     private val TaskPopupActivity.status get() = findViewById<TextView>(R.id.popup_status)
-    private val TaskPopupActivity.rows get() = findViewById<LinearLayout>(R.id.popup_rows).let { box ->
-        (0 until box.childCount).map { i -> box.getChildAt(i).let { it.findViewById<TextView>(R.id.choice_label).text.toString() to it.findViewById<TextView>(R.id.choice_hint).text.toString() } }
-    }
+    private fun TaskPopupActivity.text(id: Int) = findViewById<TextView>(id).text.toString()
 
     private fun sentCommands(server: FakeServer) = server.requests.filter { it.path == ApiClient.SYNC_PATH }
         .flatMap { r -> Json.parseObject(r.body)?.list("commands").orEmpty().mapNotNull { Json.asObject(it) } }
@@ -91,9 +89,48 @@ class TaskPopupTest : WidgetTestBase() {
         assertEquals("Nummer in de mail", popup.description.text.toString())
         assertTrue(popup.titleField.isEnabled && popup.description.isEnabled)
         assertTrue(popup.findViewById<Button>(R.id.popup_project).text.startsWith("Inbox"))
-        assertEquals(listOf("Datum", "Prioriteit", "Labels"), popup.rows.map { it.first })
-        assertEquals("Prioriteit 2", popup.rows[1].second)
-        assertEquals("@bellen", popup.rows[2].second)
+        assertTrue(popup.text(R.id.popup_date).isNotBlank())
+        assertEquals("P2", popup.text(R.id.popup_chip_priority))
+        assertEquals("Prioriteit: Prioriteit 2. Tik om te wijzigen.", popup.findViewById<View>(R.id.popup_chip_priority).contentDescription)
+        assertEquals("@bellen", popup.text(R.id.popup_chip_labels))
+        // er is een beschrijving: het veld staat er, de knop Beschrijving niet
+        assertEquals(View.VISIBLE, popup.description.visibility)
+        assertEquals(View.GONE, popup.findViewById<View>(R.id.popup_chip_description).visibility)
+    }
+
+    @Test
+    fun `zoals bij Todoist - zonder beschrijving de knop Beschrijving, zonder prioriteit en labels gewoon de namen`() {
+        signIn(withData = data)
+        val popup = open("t3").get() // geen beschrijving bekend: het veld staat er wel, maar niet te bewerken
+        assertEquals(View.VISIBLE, popup.description.visibility)
+        val plain = Robolectric.buildActivity(TaskPopupActivity::class.java, WidgetIntents.taskPopup(app, "t4")).setup().get()
+        assertEquals(View.GONE, plain.description.visibility)
+        val chip = plain.findViewById<View>(R.id.popup_chip_description)
+        assertEquals(View.VISIBLE, chip.visibility)
+        assertEquals("Prioriteit", plain.text(R.id.popup_chip_priority))
+        assertEquals("Labels", plain.text(R.id.popup_chip_labels))
+        assertEquals("Geen datum", plain.text(R.id.popup_date))
+        chip.performClick()
+        assertEquals(View.VISIBLE, plain.description.visibility)
+        assertEquals(View.GONE, chip.visibility)
+    }
+
+    @Test
+    fun `subtaken, opmerkingen en herinneringen gaan in de app verder, na opslaan`() {
+        server().use { server ->
+            signIn(server.origin, data)
+            for (id in listOf(R.id.popup_subtasks, R.id.popup_chip_reminders, R.id.popup_comment)) {
+                val popup = open().get()
+                if (id == R.id.popup_comment) popup.titleField.setText("Tandarts bellen nu")
+                popup.findViewById<View>(id).performClick()
+                shadowOf(Looper.getMainLooper()).idle()
+                assertTrue(popup.isFinishing)
+                val started = shadowOf(app).nextStartedActivity
+                assertEquals(io.github.wnijhof.tickory.MainActivity::class.java.name, started.component!!.className)
+                assertEquals("t1", started.getStringExtra(io.github.wnijhof.tickory.reminders.Notifications.EXTRA_TASK_ID))
+            }
+            assertEquals(listOf("Tandarts bellen nu"), sentCommands(server).map { it.obj("args")?.text("content") })
+        }
     }
 
     @Test
@@ -107,8 +144,8 @@ class TaskPopupTest : WidgetTestBase() {
             popup.setLabels(listOf("l1", "l2"))
             popup.setDue(LocalDate.of(2026, 11, 30))
             popup.setProject("werk")
-            assertEquals("Prioriteit 1 (hoogste)", popup.rows[1].second)
-            assertEquals("@bellen, @thuis", popup.rows[2].second)
+            assertEquals("P1", popup.text(R.id.popup_chip_priority))
+            assertEquals("@bellen, @thuis", popup.text(R.id.popup_chip_labels))
             assertTrue(popup.findViewById<Button>(R.id.popup_project).text.startsWith("Werk"))
             popup.onBackPressedDispatcher.onBackPressed()
             shadowOf(Looper.getMainLooper()).idle()
@@ -196,7 +233,7 @@ class TaskPopupTest : WidgetTestBase() {
     }
 
     @Test
-    fun `Voltooien slaat eerst op en vinkt dan af zoals in de widget`() {
+    fun `het rondje slaat eerst op en vinkt dan af zoals in de widget`() {
         server().use { server ->
             signIn(server.origin, data)
             val popup = open().get()

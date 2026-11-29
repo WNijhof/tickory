@@ -4,17 +4,19 @@ import android.app.AlertDialog
 import android.app.DatePickerDialog
 import android.content.ActivityNotFoundException
 import android.content.Context
+import android.content.res.ColorStateList
+import android.graphics.drawable.Drawable
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
 import android.text.format.DateFormat
 import android.view.KeyEvent
-import android.view.LayoutInflater
 import android.view.View
 import android.view.inputmethod.EditorInfo
+import android.view.inputmethod.InputMethodManager
 import android.widget.Button
 import android.widget.EditText
-import android.widget.LinearLayout
+import android.widget.ImageButton
 import android.widget.PopupMenu
 import android.widget.TextView
 import android.widget.Toast
@@ -23,6 +25,7 @@ import androidx.activity.OnBackPressedCallback
 import androidx.activity.enableEdgeToEdge
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.isVisible
 import io.github.wnijhof.tickory.R
 import io.github.wnijhof.tickory.core.ApiClient
 import io.github.wnijhof.tickory.core.BatchResult
@@ -50,12 +53,14 @@ import java.time.ZoneId
 import java.time.format.TextStyle
 import java.util.Locale
 import java.util.concurrent.Executor
+import kotlin.math.roundToInt
 
 /**
  * Het venster van een taak over het startscherm, zoals bij Todoist: een tik op een taak in een widget opent dit venster in plaats van de
- * hele app, en je past de taak er meteen in aan. Bovenaan het project (tik = verplaatsen), dan de titel en de beschrijving om te typen, en
- * de datum, de prioriteit en de labels als regels om op te tikken. "Voltooien" vinkt de taak af; "Openen in de app" is er voor subtaken,
- * opmerkingen en de rest.
+ * hele app, en je past de taak er meteen in aan. Bovenaan het project (tik = verplaatsen) en de drie puntjes (Openen in de app,
+ * Verplaatsen naar). Daaronder kaarten: het afvinkrondje in de kleur van de prioriteit met de titel en de beschrijving om te typen, de
+ * datum, een rij knoppen (Beschrijving, Prioriteit, Labels, Herinneringen), Subtaak toevoegen, en onderaan "Een opmerking toevoegen".
+ * Het rondje vinkt de taak af; subtaken, opmerkingen en herinneringen gaan in de app verder (wat je hier veranderde, wordt eerst opgeslagen).
  *
  * Opslaan gaat vanzelf, zoals bij Todoist: bij terug, ernaast tikken of Klaar op het toetsenbord stuurt het venster wat er veranderd is
  * naar de server (`task_update`, en `task_move` voor een ander project) en sluit het. Lukt dat niet (geen verbinding), dan blijft het open
@@ -71,7 +76,11 @@ class TaskPopupActivity : ComponentActivity() {
     private lateinit var title: EditText
     private lateinit var description: EditText
     private lateinit var projectButton: Button
-    private lateinit var rows: LinearLayout
+    private lateinit var checkbox: ImageButton
+    private lateinit var dateRow: TextView
+    private lateinit var descriptionChip: TextView
+    private lateinit var priorityChip: TextView
+    private lateinit var labelsChip: TextView
     private lateinit var status: TextView
 
     private var readOnly = false
@@ -109,6 +118,7 @@ class TaskPopupActivity : ComponentActivity() {
         due = savedInstanceState?.let { s ->
             if (!s.getBoolean(STATE_DUE_SET)) null else DueChange(s.getString(STATE_DUE)?.let { runCatching { LocalDate.parse(it) }.getOrNull() })
         }
+        val descriptionOpen = savedInstanceState?.getBoolean(STATE_DESCRIPTION_OPEN) == true
 
         enableEdgeToEdge()
         setContentView(R.layout.activity_task_popup)
@@ -116,7 +126,11 @@ class TaskPopupActivity : ComponentActivity() {
         title = findViewById(R.id.popup_content)
         description = findViewById(R.id.popup_description)
         projectButton = findViewById(R.id.popup_project)
-        rows = findViewById(R.id.popup_rows)
+        checkbox = findViewById(R.id.popup_complete)
+        dateRow = findViewById(R.id.popup_date)
+        descriptionChip = findViewById(R.id.popup_chip_description)
+        priorityChip = findViewById(R.id.popup_chip_priority)
+        labelsChip = findViewById(R.id.popup_chip_labels)
         status = findViewById(R.id.popup_status)
 
         if (savedInstanceState == null) {
@@ -137,11 +151,18 @@ class TaskPopupActivity : ComponentActivity() {
             status.text = getString(R.string.popup_read_only)
             status.setTextColor(getColor(R.color.text_soft))
             status.visibility = View.VISIBLE
-            findViewById<View>(R.id.popup_complete).visibility = View.GONE // niet af te vinken
+            checkbox.visibility = View.GONE // niet af te vinken
+            for (view in listOf(dateRow, priorityChip, labelsChip)) view.isClickable = false
         } else {
-            findViewById<Button>(R.id.popup_complete).setOnClickListener { complete() }
+            checkbox.setOnClickListener { complete() }
             projectButton.setOnClickListener { chooseProject() }
+            dateRow.setOnClickListener { chooseDate() }
+            priorityChip.setOnClickListener { choosePriority(it) }
+            labelsChip.setOnClickListener { chooseLabels() }
+            descriptionChip.setOnClickListener { openDescription() }
         }
+        // de beschrijving staat er als er een is (zoals bij Todoist); anders is er de knop Beschrijving
+        showDescription(found.description == null || found.description.isNotEmpty() || descriptionOpen)
         title.setOnEditorActionListener { _, actionId, event ->
             val enter = event != null && event.keyCode == KeyEvent.KEYCODE_ENTER
             if (actionId == EditorInfo.IME_ACTION_DONE || enter) {
@@ -155,12 +176,13 @@ class TaskPopupActivity : ComponentActivity() {
         title.setHorizontallyScrolling(false)
         title.maxLines = 6
 
-        findViewById<Button>(R.id.popup_open_app).setOnClickListener {
-            saveInBackground()
-            done = true
-            openInApp(found.id)
-            finish()
+        // wat hier niet kan (subtaken, opmerkingen, herinneringen) gaat in de app verder
+        val reminders = findViewById<TextView>(R.id.popup_chip_reminders)
+        reminders.contentDescription = getString(R.string.popup_in_app_description, reminders.text)
+        for (view in listOf<View>(reminders, findViewById(R.id.popup_subtasks), findViewById(R.id.popup_comment))) {
+            view.setOnClickListener { continueInApp() }
         }
+        findViewById<View>(R.id.popup_more).setOnClickListener { showMenu(it) }
         findViewById<View>(R.id.popup_root).setOnClickListener { close() }
         onBackPressedDispatcher.addCallback(
             this,
@@ -168,8 +190,9 @@ class TaskPopupActivity : ComponentActivity() {
                 override fun handleOnBackPressed() = close()
             },
         )
+        showIcons()
         showProject()
-        showRows()
+        showDetails()
         showMeta()
     }
 
@@ -181,6 +204,7 @@ class TaskPopupActivity : ComponentActivity() {
         outState.putString(STATE_PROJECT, projectId)
         outState.putBoolean(STATE_DUE_SET, due != null)
         outState.putString(STATE_DUE, due?.date?.toString())
+        outState.putBoolean(STATE_DESCRIPTION_OPEN, description.isVisible)
     }
 
     /** Naar de achtergrond (thuisknop, een andere app): op de achtergrond opslaan en dicht. */
@@ -201,9 +225,33 @@ class TaskPopupActivity : ComponentActivity() {
         return if (section.isNullOrBlank()) name else "$name / $section"
     }
 
+    /** Een pictogram van [sizeDp] in [color], voor naast een tekst. */
+    private fun icon(res: Int, sizeDp: Int, color: Int): Drawable? = getDrawable(res)?.mutate()?.apply {
+        val px = (sizeDp * resources.displayMetrics.density).roundToInt()
+        setBounds(0, 0, px, px)
+        setTint(color)
+    }
+
+    /** De pictogrammen die niet veranderen: bij de knoppen, Subtaak toevoegen en het aantal opmerkingen. */
+    private fun showIcons() {
+        val text = getColor(R.color.text)
+        descriptionChip.setCompoundDrawablesRelative(icon(R.drawable.ic_attr_description, 20, text), null, null, null)
+        labelsChip.setCompoundDrawablesRelative(icon(R.drawable.ic_popup_label, 20, text), null, null, null)
+        findViewById<TextView>(R.id.popup_chip_reminders).setCompoundDrawablesRelative(icon(R.drawable.ic_attr_reminder, 20, text), null, null, null)
+        findViewById<TextView>(R.id.popup_add_subtask).setCompoundDrawablesRelative(icon(R.drawable.ic_popup_add, 22, getColor(R.color.brand)), null, null, null)
+        findViewById<TextView>(R.id.popup_comment_count).setCompoundDrawablesRelative(icon(R.drawable.ic_attr_comment, 18, getColor(R.color.text_soft)), null, null, null)
+    }
+
     private fun showProject() {
         val label = projectLabel(projectId)
-        projectButton.text = if (readOnly) label else "$label  ▾"
+        // zoals bij Todoist: een pictogram (de Inbox in de kleur van de app, een project met een #) en een pijltje als je kunt verplaatsen
+        projectButton.text = if (readOnly) label else "$label  ›"
+        val projectIcon = if (projectId == snapshot.inboxId) {
+            icon(R.drawable.ic_attr_inbox, 22, getColor(R.color.brand))
+        } else {
+            icon(R.drawable.ic_attr_hash, 22, getColor(R.color.text_soft))
+        }
+        projectButton.setCompoundDrawablesRelative(projectIcon, null, null, null)
         projectButton.contentDescription = getString(R.string.popup_project_description, label)
     }
 
@@ -213,34 +261,113 @@ class TaskPopupActivity : ComponentActivity() {
         else -> d.date?.let { date -> task.due?.takeIf { it.length > 10 }?.let { "$date${it.substring(10)}" } ?: date.toString() }
     }
 
-    private fun showRows() {
-        rows.removeAllViews()
+    /** De dag van wat er nu staat, als die er is. */
+    private fun shownDay(): LocalDate? = shownDue()?.take(10)?.let { runCatching { LocalDate.parse(it) }.getOrNull() }
+
+    /** De datum, het afvinkrondje en de knoppen Prioriteit en Labels, naar wat er nu gekozen is. */
+    private fun showDetails() {
         val now = AppClock.now()
-        val dueText = shownDue()?.let { DueText.format(it, now, ZoneId.systemDefault(), WidgetModel.lang(this), DateFormat.is24HourFormat(this)) ?: it }
-            ?: getString(R.string.popup_no_date)
-        row(getString(R.string.popup_date), dueText) { chooseDate() }
-        row(getString(R.string.quick_priority), priorityLabel(priority)) { choosePriority(it) }
+        val today = Instant.ofEpochMilli(now).atZone(ZoneId.systemDefault()).toLocalDate()
+        val shown = shownDue()
+        val dueText = shown?.let { DueText.format(it, now, ZoneId.systemDefault(), WidgetModel.lang(this), DateFormat.is24HourFormat(this)) ?: it }
+        // de datum gekleurd zoals in de widget en bij Todoist: te laat rood, vandaag groen, morgen oranje, deze week paars
+        val day = shownDay()
+        val dueColor = getColor(
+            when {
+                day == null -> R.color.text_soft
+                day < today -> R.color.widget_overdue
+                day == today -> R.color.widget_today
+                day == today.plusDays(1) -> R.color.widget_tomorrow
+                day <= today.plusDays(6) -> R.color.widget_soon
+                else -> R.color.text
+            },
+        )
+        dateRow.text = dueText ?: getString(R.string.popup_no_date)
+        dateRow.setTextColor(dueColor)
+        val iconColor = if (day == null) getColor(R.color.text_soft) else dueColor
+        val repeat = if (task.recurring && shown != null) icon(R.drawable.ic_attr_recurring, 18, iconColor) else null
+        dateRow.setCompoundDrawablesRelative(icon(R.drawable.ic_attr_calendar, 24, iconColor), null, repeat, null)
+        dateRow.contentDescription = description(getString(R.string.popup_date), dateRow.text)
+
+        // het rondje in de kleur van de prioriteit, zoals in de widget
+        checkbox.setImageResource(
+            when (priority) {
+                1 -> R.drawable.widget_check_p1
+                2 -> R.drawable.widget_check_p2
+                3 -> R.drawable.widget_check_p3
+                else -> R.drawable.widget_check_p4
+            },
+        )
+
+        // Prioriteit: de vlag in de kleur van de prioriteit en "P1", of gewoon "Prioriteit"
+        val flag = getColor(if (priority in 1..3) priorityColor(priority) else R.color.text)
+        priorityChip.text = if (priority in 1..3) getString(R.string.quick_priority_short, priority) else getString(R.string.quick_priority)
+        priorityChip.setCompoundDrawablesRelative(icon(R.drawable.ic_widget_flag, 20, flag), null, null, null)
+        priorityChip.contentDescription = description(getString(R.string.quick_priority), priorityLabel(priority))
+
+        // Labels: de namen als die er zijn
         val names = labelIds.mapNotNull { id -> snapshot.labels.firstOrNull { it.id == id }?.name }
-        row(getString(R.string.popup_labels), names.joinToString(", ") { "@$it" }.ifEmpty { getString(R.string.popup_no_labels) }) { chooseLabels() }
+        labelsChip.text = names.joinToString(", ") { "@$it" }.ifEmpty { getString(R.string.popup_labels) }
+        labelsChip.contentDescription = description(getString(R.string.popup_labels), labelsChip.text)
     }
 
-    /** Een regel: links de naam (Datum), rechts wat er nu is (morgen 09:00); minstens 48 dp hoog. */
-    private fun row(label: String, value: String, onClick: (View) -> Unit) {
-        val row = LayoutInflater.from(this).inflate(R.layout.item_reschedule_choice, rows, false)
-        row.findViewById<TextView>(R.id.choice_label).text = label
-        row.findViewById<TextView>(R.id.choice_hint).text = value
-        row.contentDescription = if (readOnly) "$label: $value" else getString(R.string.popup_row_description, label, value)
-        if (readOnly) row.isClickable = false else row.setOnClickListener { onClick(it) }
-        rows.addView(row)
+    /** Wat een schermlezer zegt bij een regel of knop: "Datum: morgen. Tik om te wijzigen." (alleen bekijken: zonder dat laatste). */
+    private fun description(label: String, value: CharSequence): String =
+        if (readOnly) "$label: $value" else getString(R.string.popup_row_description, label, value)
+
+    /** De beschrijving tonen (of niet); de knop Beschrijving staat er alleen als het veld er niet staat en je mag bewerken. */
+    private fun showDescription(open: Boolean) {
+        description.visibility = if (open) View.VISIBLE else View.GONE
+        descriptionChip.visibility = if (open || readOnly) View.GONE else View.VISIBLE
     }
 
-    /** Onderaan: subtaken en opmerkingen (die bewerk je in de app). */
+    /** De knop Beschrijving: het veld verschijnt onder de titel, met het toetsenbord erbij. */
+    private fun openDescription() {
+        showDescription(true)
+        description.requestFocus()
+        getSystemService(InputMethodManager::class.java)?.showSoftInput(description, InputMethodManager.SHOW_IMPLICIT)
+    }
+
+    /** Hoeveel subtaken er af zijn en hoeveel opmerkingen er zijn (die bewerk je in de app). */
     private fun showMeta() {
-        val parts = ArrayList<String>()
         val open = snapshot.tasks.count { it.parentId == task.id }
-        if (open + task.doneSubtasks > 0) parts.add(getString(R.string.popup_subtasks, task.doneSubtasks, open + task.doneSubtasks))
-        if (task.comments > 0) parts.add(resources.getQuantityString(R.plurals.popup_comments, task.comments, task.comments))
-        findViewById<TextView>(R.id.popup_meta).text = parts.joinToString(" · ")
+        val total = open + task.doneSubtasks
+        val subtasks = if (total > 0) getString(R.string.popup_subtasks, task.doneSubtasks, total) else null
+        val meta = findViewById<TextView>(R.id.popup_meta)
+        meta.text = subtasks
+        meta.visibility = if (subtasks == null) View.GONE else View.VISIBLE
+        findViewById<View>(R.id.popup_subtasks).contentDescription =
+            getString(R.string.popup_in_app_description, listOfNotNull(subtasks, getString(R.string.popup_add_subtask)).joinToString(". "))
+
+        val comments = if (task.comments > 0) resources.getQuantityString(R.plurals.popup_comments, task.comments, task.comments) else null
+        val count = findViewById<TextView>(R.id.popup_comment_count)
+        count.text = String.format(Locale.getDefault(), "%d", task.comments)
+        count.visibility = if (comments == null) View.GONE else View.VISIBLE
+        findViewById<View>(R.id.popup_comment).contentDescription =
+            getString(R.string.popup_in_app_description, listOfNotNull(getString(R.string.popup_add_comment), comments).joinToString(". "))
+    }
+
+    /** De drie puntjes: Openen in de app, en (als je mag) Verplaatsen naar. */
+    private fun showMenu(anchor: View) {
+        val menu = PopupMenu(this, anchor)
+        menu.menu.add(0, MENU_OPEN_APP, 0, R.string.quick_open_app)
+        if (!readOnly) menu.menu.add(0, MENU_MOVE, 1, R.string.popup_move_to)
+        menu.setOnMenuItemClickListener { item ->
+            when (item.itemId) {
+                MENU_OPEN_APP -> continueInApp()
+                MENU_MOVE -> chooseProject()
+            }
+            true
+        }
+        menu.show()
+    }
+
+    /** De kleur van prioriteit [p], zoals in de widget (4 = grijs). */
+    private fun priorityColor(p: Int): Int = when (p) {
+        1 -> R.color.widget_p1
+        2 -> R.color.widget_p2
+        3 -> R.color.widget_p3
+        else -> R.color.widget_p4
     }
 
     private fun priorityLabel(p: Int): String = getString(
@@ -272,7 +399,7 @@ class TaskPopupActivity : ComponentActivity() {
                     which < options.size -> setDue(options[which].second)
                     which == options.size -> setDue(null)
                     else -> {
-                        val start = shownDue()?.take(10)?.let { runCatching { LocalDate.parse(it) }.getOrNull() } ?: today
+                        val start = shownDay() ?: today
                         DatePickerDialog(this, { _, y, m, d -> setDue(LocalDate.of(y, m + 1, d)) }, start.year, start.monthValue - 1, start.dayOfMonth).show()
                     }
                 }
@@ -283,7 +410,7 @@ class TaskPopupActivity : ComponentActivity() {
     /** Een andere dag (null = geen datum); het tijdstip en de herhaling blijven. Ook voor de tests. */
     fun setDue(date: LocalDate?) {
         due = DueChange(date)
-        showRows()
+        showDetails()
     }
 
     private fun choosePriority(anchor: View) {
@@ -300,7 +427,7 @@ class TaskPopupActivity : ComponentActivity() {
     fun setPriority(p: Int) {
         if (p !in 1..4) return
         priority = p
-        showRows()
+        showDetails()
     }
 
     private fun chooseLabels() {
@@ -322,7 +449,7 @@ class TaskPopupActivity : ComponentActivity() {
     /** Ook voor de tests. */
     fun setLabels(ids: List<String>) {
         labelIds = ids.filter { id -> snapshot.labels.any { it.id == id } }.distinct()
-        showRows()
+        showDetails()
     }
 
     private fun chooseProject() {
@@ -400,12 +527,23 @@ class TaskPopupActivity : ComponentActivity() {
         }
     }
 
-    /** Voltooien: eerst opslaan wat er veranderd is (op de achtergrond), dan afvinken zoals in de widget. */
+    /** Het rondje: eerst opslaan wat er veranderd is (op de achtergrond), dan afvinken zoals in de widget. */
     private fun complete() {
+        // het vinkje in de kleur van de prioriteit, zoals in de widget
+        checkbox.setImageResource(R.drawable.widget_check_done)
+        checkbox.imageTintList = ColorStateList.valueOf(getColor(priorityColor(priority)))
         saveInBackground()
         WidgetActions.complete(this, task.id)
         Toast.makeText(applicationContext, R.string.popup_completed, Toast.LENGTH_SHORT).show()
         done = true
+        finish()
+    }
+
+    /** Verder in de app (subtaken, opmerkingen, herinneringen, Openen in de app): eerst opslaan wat er veranderd is. */
+    private fun continueInApp() {
+        saveInBackground()
+        done = true
+        openInApp(task.id)
         finish()
     }
 
@@ -442,6 +580,9 @@ class TaskPopupActivity : ComponentActivity() {
         private const val STATE_PROJECT = "project"
         private const val STATE_DUE_SET = "dueSet"
         private const val STATE_DUE = "due"
+        private const val STATE_DESCRIPTION_OPEN = "descriptionOpen"
+        private const val MENU_OPEN_APP = 1
+        private const val MENU_MOVE = 2
 
         /** Waar het opslaan draait (tests: meteen). */
         @Volatile

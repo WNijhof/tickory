@@ -18,6 +18,10 @@
     <color name="quick_recognized_text">#0F766E</color>
     <color name="quick_chip_on">#D5EEEA</color>
 
+    <!-- Het venster van een taak uit een widget (TaskPopupActivity): de kaarten op het vlak en de knoppen erop, zoals bij Todoist. -->
+    <color name="popup_card">#F3F5F7</color>
+    <color name="popup_chip">#E4E8EC</color>
+
     <!-- Accentkleur van het pictogram in een melding; in licht en donker gelijk. -->
     <color name="notification_accent">#0F766E</color>
 </resources>

@@ -18,6 +18,26 @@
         <item name="android:ellipsize">end</item>
     </style>
 
+    <!-- De knoppen in de rij onder de datum in het venster van een taak (TaskPopupActivity), zoals bij Todoist. -->
+    <style name="PopupChip">
+        <item name="android:layout_width">wrap_content</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:layout_marginEnd">8dp</item>
+        <item name="android:minHeight">48dp</item>
+        <item name="android:paddingStart">14dp</item>
+        <item name="android:paddingEnd">16dp</item>
+        <item name="android:gravity">center_vertical</item>
+        <item name="android:drawablePadding">10dp</item>
+        <item name="android:background">@drawable/popup_chip</item>
+        <item name="android:clickable">true</item>
+        <item name="android:focusable">true</item>
+        <item name="android:textColor">@color/text</item>
+        <item name="android:textSize">15sp</item>
+        <item name="android:singleLine">true</item>
+        <item name="android:ellipsize">end</item>
+        <item name="android:maxWidth">260dp</item>
+    </style>
+
     <!-- Een label in de voorvertoning. -->
     <style name="QuickPreviewChip">
         <item name="android:background">@drawable/quick_preview_chip</item>

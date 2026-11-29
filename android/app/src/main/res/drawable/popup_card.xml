@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Een kaart in het venster van een taak (titel, datum, knoppen, subtaken), zoals bij Todoist: een afgerond vlak, iets lichter dan het venster. -->
+<ripple xmlns:android="http://schemas.android.com/apk/res/android"
+    android:color="?android:attr/colorControlHighlight">
+    <item>
+        <shape android:shape="rectangle">
+            <corners android:radius="12dp" />
+            <solid android:color="@color/popup_card" />
+        </shape>
+    </item>
+</ripple>

@@ -43,8 +43,11 @@ export function setToastSeconds(seconds) {
 }
 
 /**
- * Meldingen onderin beeld, optioneel met een knop (bijvoorbeeld "Ongedaan maken"). `timeout`: alleen als de melding zelf iets
+ * Een melding onderin beeld, optioneel met een knop (bijvoorbeeld "Ongedaan maken"). `timeout`: alleen als de melding zelf iets
  * anders nodig heeft dan de keuze van de gebruiker (een fout langer, een korte status korter, 0 = blijft altijd staan).
+ *
+ * Er staat er altijd hooguit één, zoals bij Todoist: een nieuwe melding vervangt de vorige, zodat een reeks afgevinkte taken
+ * het scherm niet vol stapelt. De timer en `close()` van een vervangen melding doen daarna niets meer.
  */
 export function toast(message, { action = null, timeout = null, kind = 'info' } = {}) {
   const host = document.getElementById('toasts');
@@ -55,9 +58,7 @@ export function toast(message, { action = null, timeout = null, kind = 'info' } 
     action && h('button', { class: 'toast-action', type: 'button', onclick: () => { close(); action.run(); } }, action.label),
     h('button', { class: 'toast-close', type: 'button', 'aria-label': t('common.close'), onclick: close }, '×'),
   );
-  host.append(el);
-  // blijven ze staan tot je ze wegklikt, dan hooguit vijf tegelijk: de oudste gaat weg
-  if (toastSeconds === 0) while (host.children.length > 5) host.firstElementChild.remove();
+  host.replaceChildren(el);
   if (ms) setTimeout(close, ms);
   return close;
 }

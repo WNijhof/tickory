@@ -16,4 +16,8 @@
     <color name="quick_recognized">#123F3A</color>
     <color name="quick_recognized_text">#2DD4BF</color>
     <color name="quick_chip_on">#123F3A</color>
+
+    <!-- Het venster van een taak uit een widget: de kaarten op het vlak en de knoppen erop. -->
+    <color name="popup_card">#282D32</color>
+    <color name="popup_chip">#363D44</color>
 </resources>

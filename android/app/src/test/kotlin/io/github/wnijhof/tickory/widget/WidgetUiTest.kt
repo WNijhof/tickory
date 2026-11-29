@@ -462,12 +462,12 @@ class WidgetUiTest : WidgetTestBase() {
     }
 
     @Test
-    fun `het venster van de taak - titel en Voltooien, en Openen in de app start de app`() {
+    fun `het venster van de taak - titel en het rondje, en een opmerking toevoegen start de app`() {
         signIn(withData = data)
         val popup = Robolectric.buildActivity(TaskPopupActivity::class.java, WidgetIntents.taskPopup(app, "t2")).create().get()
         assertFalse(popup.isFinishing)
         assertTrue(popup.findViewById<android.widget.TextView>(io.github.wnijhof.tickory.R.id.popup_content).text.isNotBlank())
-        popup.findViewById<android.view.View>(io.github.wnijhof.tickory.R.id.popup_open_app).performClick()
+        popup.findViewById<android.view.View>(io.github.wnijhof.tickory.R.id.popup_comment).performClick()
         val started = shadowOf(app).nextStartedActivity
         assertEquals(MainActivity::class.java.name, started.component!!.className)
         assertEquals("t2", started.getStringExtra(Notifications.EXTRA_TASK_ID))

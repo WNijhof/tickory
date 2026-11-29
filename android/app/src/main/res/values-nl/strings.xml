@@ -249,7 +249,6 @@
     <string name="popup_date">Datum</string>
     <string name="popup_no_date">Geen datum</string>
     <string name="popup_labels">Labels</string>
-    <string name="popup_no_labels">Geen</string>
     <string name="popup_row_description">%1$s: %2$s. Tik om te wijzigen.</string>
     <string name="popup_project_description">Project: %1$s. Tik om de taak te verplaatsen.</string>
     <string name="popup_move_to">Verplaatsen naar</string>
@@ -260,6 +259,11 @@
     <string name="popup_save_failed">Niet opgeslagen: geen verbinding met de server. Probeer het opnieuw, of ga nog een keer terug om je wijzigingen weg te gooien.</string>
     <string name="popup_discarded">Wijzigingen niet opgeslagen</string>
     <string name="popup_save_failed_later">Je wijzigingen aan de taak zijn niet opgeslagen: geen verbinding met de server</string>
+    <string name="popup_more">Meer opties</string>
+    <string name="popup_add_subtask">Subtaak toevoegen</string>
+    <string name="popup_add_comment">Een opmerking toevoegen</string>
+    <string name="popup_reminders">Herinneringen</string>
+    <string name="popup_in_app_description">%1$s. Opent de taak in de app.</string>
     <plurals name="popup_comments">
         <item quantity="one">%d opmerking</item>
         <item quantity="other">%d opmerkingen</item>

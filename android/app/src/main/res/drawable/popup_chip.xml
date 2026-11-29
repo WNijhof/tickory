@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Een knop in de rij onder de datum in het venster van een taak (Beschrijving, Prioriteit, Labels, Herinneringen), zoals bij Todoist.
+  Te zien is 40 dp hoog, aan te tikken 48 dp (de ruimte boven en onder hoort bij de knop).
+-->
+<inset xmlns:android="http://schemas.android.com/apk/res/android"
+    android:insetTop="4dp"
+    android:insetBottom="4dp">
+    <ripple android:color="?android:attr/colorControlHighlight">
+        <item>
+            <shape android:shape="rectangle">
+                <corners android:radius="12dp" />
+                <solid android:color="@color/popup_chip" />
+            </shape>
+        </item>
+    </ripple>
+</inset>
