@@ -1,0 +1,1 @@
+- Geen knop "Voltooide taken tonen" meer onderaan een project, bord of label, zoals bij Todoist. Voltooide taken staan onder Project… › Voltooide taken bekijken en Voltooid.

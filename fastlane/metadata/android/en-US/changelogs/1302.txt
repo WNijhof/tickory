@@ -1,0 +1,1 @@
+- No more "Show completed tasks" button at the bottom of a project, board or label, as with Todoist. Completed tasks are under Project… › View completed tasks and Completed.
