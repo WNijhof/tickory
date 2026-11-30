@@ -1,0 +1,2 @@
+- Widget: een tik op een taak opent een venster zoals bij Todoist: afvinkrondje in de kleur van de prioriteit, gekleurde datum, Beschrijving, Prioriteit, Labels en Herinneringen, Subtaak toevoegen en Een opmerking toevoegen.
+- Hooguit één melding tegelijk onderin de app; een nieuwe vervangt de vorige.

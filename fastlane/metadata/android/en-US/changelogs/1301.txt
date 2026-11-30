@@ -1,0 +1,2 @@
+- Widget: tapping a task opens a window like Todoist's: round checkbox in the priority colour, coloured date, Description, Priority, Labels and Reminders, Add subtask and Add a comment.
+- Only one message at a time at the bottom of the app; a new one replaces the previous.

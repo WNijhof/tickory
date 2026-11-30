@@ -2,7 +2,7 @@ manifestVersion: 1
 id: tickory
 category: files
 name: Tickory
-version: "0.13.0"
+version: "0.13.1"
 tagline: Your own to-do list and notes, a free Todoist alternative
 description: >-
   Tickory is a to-do list and notes app you host yourself: for you, your family or a small team.
@@ -17,8 +17,9 @@ description: >-
 
   Sign in with the username "umbrel" and the password shown here; you create the other accounts in the app.
 releaseNotes: >-
-  Two lists or notes side by side, a task menu (right-click), Upcoming with the week on top, Ctrl+K as a command menu,
-  highlighted text in Add task and a task window that saves right away, all more like Todoist.
+  On Android, the window that opens from a widget task looks like Todoist's (round checkbox in the priority colour,
+  coloured date, Description, Priority, Labels and Reminders, Add subtask, Add a comment). In the app, only one
+  message at a time appears at the bottom: a new one replaces the previous.
 developer: WNijhof
 website: https://wnijhof.github.io/tickory/en/
 dependencies: []
