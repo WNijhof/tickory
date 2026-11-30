@@ -29,7 +29,7 @@ import { CORNER, icon, rasterize } from './make-icons.js';
 import { parseDateText, parseDue } from '../client/core/dateInput.js';
 import { parseQuickAdd } from '../client/core/quickadd.js';
 import { periodTitle } from '../client/core/calendar.js';
-import { todayString } from '../client/core/format.js';
+import { addDays, formatDate, todayString } from '../client/core/format.js';
 import { describeCommandError } from '../client/core/messages.js';
 import { handleSync } from '../server/sync.ts';
 import { listActivity } from '../server/activity.ts';
@@ -1599,14 +1599,17 @@ if (wants('browser')) {
         assert.match(preview, /15 taken, verdeeld over 5 secties/);
         assert.match(preview, /Datum, tijd en plek bepalen/);
         await typeInto('dialog[open] [data-fk="tpl-name"]', 'Feestje van Sem');
-        await evaluate(`(() => { const i = document.querySelector('dialog[open] .tpl-date'); i.value = '2026-12-05'; i.dispatchEvent(new Event('change', { bubbles: true })); })()`);
-        await waitFor(`document.querySelector('dialog[open] .tpl-preview-task .tpl-when')?.textContent === 'za 5 dec (dag 0)'`, 'de echte datum in het voorbeeld');
+        // een startdatum over twee weken: verder weg dan de komende week (daar staat de naam van de dag, "zaterdag")
+        const startDate = addDays(todayString(), 14);
+        const startText = formatDate(startDate, todayString()); // bijvoorbeeld "ma 14 dec", of "4 jan 2027" in een ander jaar
+        await evaluate(`(() => { const i = document.querySelector('dialog[open] .tpl-date'); i.value = ${js(startDate)}; i.dispatchEvent(new Event('change', { bubbles: true })); })()`);
+        await waitFor(`document.querySelector('dialog[open] .tpl-preview-task .tpl-when')?.textContent === ${js(`${startText} (dag 0)`)}`, 'de echte datum in het voorbeeld');
         await clickText('Project maken', `document.querySelector('dialog[open]')`);
         await viewTitle('Feestje van Sem');
         await waitFor(`await ${SYNCED}`, 'bijgewerkt');
         const made = await titles();
         assert.ok(made.includes('Datum, tijd en plek bepalen') && made.includes('Uitnodigingen maken en versturen'), 'de taken staan in beeld');
-        assert.ok(((await chips('Datum, tijd en plek bepalen')) ?? []).some((c) => /5 dec/.test(c)), 'de eerste taak staat op de startdatum');
+        assert.ok(((await chips('Datum, tijd en plek bepalen')) ?? []).some((c) => c.includes(startText)), 'de eerste taak staat op de startdatum');
         assert.equal(await evaluate(`document.querySelectorAll('.group-title').length`), 5, 'vijf secties');
         await toastSeen('Project "Feestje van Sem" gemaakt met 15 taken.');
         // de melding van dit project (er kunnen nog meldingen met Ongedaan maken van eerdere stappen staan)
@@ -1980,7 +1983,17 @@ if (wants('browser')) {
           assert.deepEqual(await evaluate(`[...document.querySelectorAll('.cal-table thead abbr')].slice(1).map((e) => e.textContent)`), nl ? ['ma', 'di', 'wo', 'do', 'vr', 'za', 'zo'] : ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun']);
           assert.equal(await evaluate(`document.querySelector('.cal-today').dataset.date`), today, 'vandaag is gemarkeerd');
           assert.ok(await evaluate(`document.querySelectorAll('li.cal-item').length >= 3`), 'taken op hun dag');
-          assert.ok(await evaluate(`document.querySelectorAll('li.cal-item[data-real="false"]').length >= 1`), 'een herhaling staat ook op de komende voorkomens');
+          // een herhaling staat ook op de komende voorkomens; aan het eind van een maand vallen die pas in de volgende maand
+          // (dan staat deze maand alleen het eerstvolgende, echte voorkomen)
+          const virtualItems = () => evaluate<number>(`document.querySelectorAll('li.cal-item[data-real="false"]').length`);
+          if ((await virtualItems()) === 0) {
+            const thisMonth = periodTitle('month', today, locale);
+            await evaluate(`document.querySelector('[data-fk="cal-next"]').click()`);
+            await waitFor(`document.querySelector('.cal-title').textContent !== ${js(thisMonth)}`, 'volgende maand');
+            assert.ok((await virtualItems()) >= 1, 'een herhaling staat ook op de komende voorkomens (volgende maand)');
+            await evaluate(`document.querySelector('[data-fk="cal-prev"]').click()`);
+            await waitFor(`document.querySelector('.cal-title').textContent === ${js(thisMonth)}`, 'weer deze maand');
+          }
           await evaluate(`document.querySelector('[data-fk="cal-mode:week"]').click()`);
           await waitFor(`document.querySelector('.cal').dataset.mode === 'week'`, 'weekweergave');
           assert.equal(await evaluate(`document.querySelectorAll('td.cal-day').length`), 7);
