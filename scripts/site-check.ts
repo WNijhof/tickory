@@ -1283,8 +1283,8 @@ if (wants('browser')) {
         assert.ok(after && stofzuigen && after[0].startsWith('↻ ') && after[0] !== stofzuigen[0], `de herhaling schuift door (${stofzuigen?.[0]} → ${after?.[0]})`);
         assert.equal((await titles()).length, before, 'een terugkerende taak blijft staan');
 
-        // een afgevinkte taak met subtaken: tonen en verbergen van voltooide taken
-        assert.match(await evaluate(`document.querySelector('.link-button').textContent`), /^Voltooide taken tonen \(1\)$/);
+        // de demo heeft een afgevinkte taak in dit project, maar onderaan staat geen knop "Voltooide taken tonen" (zoals bij Todoist)
+        assert.equal(await evaluate(`[...document.querySelectorAll('button')].some((b) => b.textContent.startsWith('Voltooide taken'))`), false, 'geen knop voor voltooide taken onderaan');
         assertClean('toevoegen en afvinken');
       });
 

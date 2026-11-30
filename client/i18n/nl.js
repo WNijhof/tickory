@@ -687,8 +687,6 @@ export default {
   'view.projectTitle': 'Project',
   'view.projectGone': 'Dit project bestaat niet (meer).',
   'view.projectEmpty': 'Nog geen taken. Typ hierboven om er een toe te voegen.',
-  'view.hideCompleted': 'Voltooide taken verbergen',
-  'view.showCompleted': 'Voltooide taken tonen ({count})',
 
   // ---------- taken ----------
   'task.nameRequired': 'Geef de taak een naam.',

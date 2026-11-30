@@ -692,8 +692,6 @@ export default {
   'view.projectTitle': 'Project',
   'view.projectGone': 'This project no longer exists.',
   'view.projectEmpty': 'No tasks yet. Type above to add one.',
-  'view.hideCompleted': 'Hide completed tasks',
-  'view.showCompleted': 'Show completed tasks ({count})',
 
   // ---------- taken ----------
   'task.nameRequired': 'Give the task a name.',

@@ -650,8 +650,6 @@ export function mainView({ view, route, today, now, showCompleted, handlers, me 
         sharedWith(view, project.id, me, userName),
         projectDescription(project),
         boardView({ project, columns: board.columns, readOnly: archived, handlers, cards: (tasks) => rows(tasks.map((task) => ({ task })), false, 'card') }),
-        pv.completedCount > 0 && h('button', { class: 'link-button', type: 'button', onclick: () => handlers.toggleCompleted(project.id) },
-          showCompleted ? t('view.hideCompleted') : t('view.showCompleted', { count: pv.completedCount })),
       ],
     });
   }
@@ -707,8 +705,8 @@ export function mainView({ view, route, today, now, showCompleted, handlers, me 
       }),
       !archived && h('div', { class: 'toolbar' },
         h('button', { class: 'button button-small button-ghost', type: 'button', onclick: () => handlers.addSection(project) }, icon('plus'), t('section.add'))),
-      pv.completedCount > 0 && h('button', { class: 'link-button', type: 'button', onclick: () => handlers.toggleCompleted(project.id) },
-        showCompleted ? t('view.hideCompleted') : t('view.showCompleted', { count: pv.completedCount })),
+      // geen knop "Voltooide taken tonen" onderaan (zoals bij Todoist): afgevinkte taken staan in Project… › Voltooide taken
+      // bekijken, of tijdelijk in de lijst met de schakelaar in Sorteren
     ],
   });
 }

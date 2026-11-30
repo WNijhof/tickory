@@ -277,7 +277,7 @@ test('invulvelden: ingevuld van links naar rechts, een ingevulde waarde wordt ni
   assert.equal(t('section.newIn', { name: 'Thuis' }), 'Nieuwe sectie in Thuis');
   assert.equal(t('share.removeText', { name: '{project}', project: 'Thuis' }), '{project} ziet "Thuis" niet meer. Toewijzingen en herinneringen van die persoon voor dit project vervallen.');
   assert.equal(t('section.newIn', { name: '$& $1 {name}' }), 'Nieuwe sectie in $& $1 {name}');
-  assert.equal(t('view.showCompleted', { count: 0 }), 'Voltooide taken tonen (0)');
+  assert.equal(t('comment.headingCount', { count: 0 }), 'Opmerkingen (0)');
   assert.equal(t('section.newIn'), 'Nieuwe sectie in {name}', 'een vergeten invulveld blijft zichtbaar staan en geeft geen fout');
   assert.equal(t('section.newIn', { name: undefined }), 'Nieuwe sectie in {name}');
 });

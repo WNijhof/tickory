@@ -34,7 +34,6 @@ export const isFindRoute = (route) => Boolean(route) && ROUTES.includes(route.ty
  */
 export function installFind({ store, actions, handlers, navigate, getRoute, persist = true, commands = () => [] }) {
   const same = (route) => { const now = getRoute(); return now.type === route.type && (now.id ?? null) === (route.id ?? null); };
-  const completedShown = new Set(); // labels waarvan de afgevinkte taken getoond worden
 
   // ---------- ingeklapte lijsten in de zijbalk ----------
   const collapsed = new Set();
@@ -194,11 +193,6 @@ export function installFind({ store, actions, handlers, navigate, getRoute, pers
   const api = {
     store,
     navigate,
-    showCompleted: (id) => completedShown.has(id),
-    toggleCompleted(id) {
-      if (!completedShown.delete(id)) completedShown.add(id);
-      navigate(getRoute());
-    },
     addLabel,
     editLabel,
     deleteLabel,
