@@ -1578,8 +1578,13 @@ try {
   await waitFor(`[...document.querySelectorAll('.toast-text')].some((e) => e.textContent === 'Taak voltooid')`, 'melding');
   await closeToasts();
   await waitFor(`!(${row('Wegwerptaak')})`, 'voltooide taak uit de lijst');
-  // heropenen vanuit het taakvenster (een voltooide taak zie je via "Voltooide taken tonen")
-  await evaluate(`[...document.querySelectorAll('.link-button')].find((b) => b.textContent.startsWith('Voltooide taken tonen')).click()`);
+  // geen knop "Voltooide taken tonen" onderaan de lijst (zoals bij Todoist); wel de schakelaar onder Sorteren
+  assert.equal(await evaluate(`[...document.querySelectorAll('button')].some((b) => b.textContent.startsWith('Voltooide taken'))`), false, 'geen knop voor voltooide taken onderaan');
+  // heropenen vanuit het taakvenster (een voltooide taak zie je met de schakelaar Voltooide taken tonen)
+  await click('[data-fk="list-options"]');
+  await waitFor(`document.querySelector('dialog[open] [data-fk="listopt:completed"]')`, 'de schakelaar Voltooide taken tonen');
+  await evaluate(`document.querySelector('dialog[open] [data-fk="listopt:completed"]').click()`);
+  await noDialog();
   await waitFor(row('Wegwerptaak'), 'voltooide taak zichtbaar');
   assert.equal(await evaluate(`${row('Wegwerptaak')}.classList.contains('task-done')`), true);
   await openTask('Wegwerptaak');
@@ -1590,7 +1595,7 @@ try {
   assert.equal(serverTask('Wegwerptaak').checked, false, 'de taak is heropend');
   await click('#task-dialog .task-top .icon-button');
   await noDialog();
-  await waitFor(`!document.querySelector('.link-button')`, 'geen voltooide taken meer');
+  await waitFor(`!document.querySelector('.task-done')`, 'geen voltooide taken meer');
   // verwijderen met de snelle knop (een nieuwe wegwerptaak)
   await quickAdd('Wegwerptaak twee');
   await waitFor(row('Wegwerptaak twee'), 'tweede wegwerptaak');
@@ -1991,12 +1996,14 @@ try {
   await waitFor(`!${row('Vaatdoeken wassen')}`, 'kaart verdwijnt na afvinken');
   await waitFor(SYNCED, 'gesynchroniseerd');
   assert.equal(serverTask('Vaatdoeken wassen').checked, true);
-  await evaluate(`[...document.querySelectorAll('.link-button')].find((b) => b.textContent.startsWith('Voltooide taken tonen'))?.click()`);
-  await waitFor(`${row('Vaatdoeken wassen')}`, 'voltooide kaart op verzoek zichtbaar');
-  await evaluate(`${row('Vaatdoeken wassen')}.querySelector('.check').click()`);
+  // geen knop "Voltooide taken tonen" onder het bord (zoals bij Todoist: Project… › Voltooide taken bekijken)
+  assert.equal(await evaluate(`[...document.querySelectorAll('button')].some((b) => b.textContent.startsWith('Voltooide taken'))`), false, 'geen knop voor voltooide taken onder het bord');
+  await waitFor(`[...document.querySelectorAll('.toast')].some((x) => x.textContent.includes('Taak voltooid'))`, 'melding Taak voltooid');
+  await evaluate(`[...document.querySelectorAll('.toast')].find((x) => x.textContent.includes('Taak voltooid')).querySelector('.toast-action').click()`);
+  await waitFor(`${row('Vaatdoeken wassen')}`, 'kaart terug na ongedaan maken');
   await waitFor(SYNCED, 'gesynchroniseerd');
-  assert.equal(serverTask('Vaatdoeken wassen').checked, false, 'ongedaan maken vanaf de kaart');
-  await evaluate(`[...document.querySelectorAll('.link-button')].find((b) => b.textContent.startsWith('Voltooide taken verbergen'))?.click()`);
+  assert.equal(serverTask('Vaatdoeken wassen').checked, false, 'ongedaan maken van het afvinken op het bord');
+  await closeToasts();
 
   // secties toevoegen, hernoemen, kaarten verplaatsen met het menu, verwijderen
   await click('.board-add-section');
@@ -2174,7 +2181,8 @@ try {
   await click('[data-fk="cal-next"]');
   await waitFor(`document.querySelector('.cal-title').textContent !== ${js(periodTitle('month', today, 'nl-NL'))}`, 'volgende maand');
   assert.equal(await titleOf(), periodTitle('month', addMonths(today, 1), 'nl-NL'));
-  assert.equal(await evaluate(`document.querySelectorAll('.cal-today').length`), 0, 'vandaag staat niet in het scherm van volgende maand');
+  // aan het eind van de maand kan vandaag als grijze dag (cal-out) vooraan in het rooster van volgende maand staan
+  assert.equal(await evaluate(`document.querySelectorAll('.cal-today:not(.cal-out)').length`), 0, 'vandaag staat niet in het scherm van volgende maand');
   assert.ok(await evaluate(`document.querySelectorAll('.cal-virtual').length > 0`), 'de herhaling loopt door in de volgende maand');
   await click('[data-fk="cal-prev"]');
   await click('[data-fk="cal-prev"]');
@@ -3333,6 +3341,9 @@ try {
       const out = {};
       out.statusTekst = document.getElementById('sync-status')?.textContent;
       out.serviceWorker = navigator.serviceWorker.controller ? navigator.serviceWorker.controller.state : 'geen controller';
+      // tot waar kwam het opstarten? (window.tickoryBack komt pas na het laden van de gegevens, de class ready daarna)
+      out.opstarten = { readyState: document.readyState, gegevensGeladen: typeof window.tickoryBack === 'function', ready: document.body.classList.contains('ready') };
+      out.modules = performance.getEntriesByType('resource').filter((e) => /[.]js([?]|$)/.test(e.name)).length;
       const t0 = performance.now();
       out.kaleFetch = await limit(fetch('/api/v1/sync', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' }).then((r) => 'antwoord ' + r.status).catch((e) => 'fout: ' + e.message), 4000);
       out.kaleFetchMs = Math.round(performance.now() - t0);

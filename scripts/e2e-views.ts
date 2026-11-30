@@ -190,7 +190,17 @@ export async function calendarDragScenario(c: any): Promise<void> {
 
   // 2. een voorkomen van een herhaling dat nog niet aan de beurt is, sleep je niet
   {
-    const virtual = await evaluate(`(() => { const e = document.querySelector('li.cal-item[data-task-id="${OVERLEG}"][data-real="false"]'); return e ? e.dataset.date : null; })()`) as string | null;
+    const findVirtual = () => evaluate(`(() => { const e = document.querySelector('li.cal-item[data-task-id="${OVERLEG}"][data-real="false"]'); return e ? e.dataset.date : null; })()`) as Promise<string | null>;
+    let virtual = await findVirtual();
+    // aan het eind van de maand kan het volgende voorkomen buiten het rooster vallen (vandaag in de onderste rij): dan in de
+    // volgende maand kijken, en daarna terug naar vandaag
+    const nextMonth = !virtual;
+    if (nextMonth) {
+      await evaluate(`document.querySelector('[data-fk="cal-next"]').click()`);
+      await waitFor(`${item(OVERLEG, false)}`, 'het komende voorkomen in de volgende maand');
+      await evaluate(`${item(OVERLEG, false)}.scrollIntoView({ block: 'center' })`);
+      virtual = await findVirtual();
+    }
     assert.ok(virtual, 'er staat een komend voorkomen in beeld');
     const from = await rectOf(`${item(OVERLEG, false)}.querySelector('.cal-open')`);
     const to = await rectOf(dayCell(target));
@@ -199,6 +209,10 @@ export async function calendarDragScenario(c: any): Promise<void> {
     });
     await c.sleep(300);
     assert.equal(overleg().due.date, `${today}T10:00`, 'niets veranderd');
+    if (nextMonth) {
+      await evaluate(`document.querySelector('[data-fk="cal-today"]').click()`);
+      await waitFor(`document.querySelector('.cal-today:not(.cal-out)')`, 'terug naar de maand van vandaag');
+    }
   }
 
   // 3. een te late taak naar vandaag
@@ -310,8 +324,21 @@ export async function calendarTouchScenario(c: any): Promise<void> {
     await evaluate(`document.querySelectorAll('.toast-close').forEach((b) => b.click())`); // meldingen (ook die met Ongedaan maken) liggen over de lijst
     await evaluate(`window.scrollTo(0, 0)`);
     await sleep(300);
-    const next = await evaluate(`(() => { const days = [...document.querySelectorAll('td.cal-day')].filter((d) => d.getBoundingClientRect().height > 0 && d.dataset.date > ${js(today)}); return days[0]?.dataset.date ?? null; })()`) as string | null;
-    assert.ok(next, 'een volgende dag in de lijst');
+    // een andere dag in de lijst: liefst de eerste na vandaag, anders de laatste ervoor
+    const otherDay = () => evaluate(`(() => { const days = [...document.querySelectorAll('td.cal-day')].filter((d) => d.getBoundingClientRect().height > 0 && d.dataset.date !== ${js(today)}).map((d) => d.dataset.date);
+      return days.find((d) => d > ${js(today)}) ?? days.filter((d) => d < ${js(today)}).at(-1) ?? null; })()`) as Promise<string | null>;
+    let next = await otherDay();
+    // op de laatste dag van de maand staat er in de maandlijst geen andere dag (dagen van de volgende maand en lege dagen in
+    // het verleden zijn verborgen): dan in de weekweergave, die alle zeven dagen toont
+    const weekMode = !next;
+    if (weekMode) {
+      await evaluate(`document.querySelector('[data-fk="cal-mode:week"]').click()`);
+      await waitFor(`document.querySelector('.cal').dataset.mode === 'week'`, 'weekweergave op de telefoon');
+      await evaluate(`window.scrollTo(0, 0)`);
+      await sleep(300);
+      next = await otherDay();
+    }
+    assert.ok(next, 'een andere dag in de lijst');
     const from = await rectOf(`document.querySelector('li.cal-item[data-task-id="${OVERLEG}"][data-real="true"] .cal-open')`);
     const p = { x: Math.round(from.x + 90), y: Math.round(from.y + from.h / 2) };
     await touch('touchStart', p.x, p.y);
@@ -330,6 +357,10 @@ export async function calendarTouchScenario(c: any): Promise<void> {
     await settle();
     assert.equal((c.serverState().tasks as any[]).find((x) => x.id === OVERLEG).due.date, `${today}T10:00`);
     await waitFor(`document.querySelector('li.cal-item[data-task-id="${OVERLEG}"][data-real="true"]')`, 'weer op vandaag');
+    if (weekMode) {
+      await evaluate(`document.querySelector('[data-fk="cal-mode:month"]').click()`);
+      await waitFor(`document.querySelector('.cal').dataset.mode === 'month'`, 'terug naar de maandweergave');
+    }
   } finally {
     // eerst de vinger los (anders kan het uitzetten van aanraken blijven hangen en zie je de eigenlijke fout niet)
     await Promise.race([touch('touchEnd', 0, 0), new Promise((r) => setTimeout(r, 2000))]).catch(() => {});

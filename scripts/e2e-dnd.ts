@@ -27,6 +27,9 @@ async function scenario(c: any): Promise<void> {
   // ---------- gegevens ----------
   const P = 'dnd-project-0001', P2 = 'dnd-project-0002', P3 = 'dnd-project-0003', LONG = 'dnd-project-long', S1 = 'dnd-section-0001', S2 = 'dnd-section-0002';
   const T = (name: string) => `dnd-task-${name.toLowerCase()}`;
+  // een project van Bob waar Alice alleen lid van is. Eerst: Bob schrijft rechtstreeks in de database (zonder bericht aan de
+  // browser), en de wijzigingen van Alice hieronder laten de browser synchroniseren, dus dan komt dit project mee
+  asBob([cmd('project_add', { id: 'dnd-bobs-project', name: 'Van Bob' }), cmd('project_share', { project_id: 'dnd-bobs-project', username: 'alice' })]);
   await asAlice([
     cmd('project_add', { id: P, name: 'Sleepproef' }), cmd('project_add', { id: P2, name: 'Doelproject' }), cmd('project_add', { id: P3, name: 'Naburig' }),
     cmd('section_add', { id: S1, project_id: P, name: 'Eerst' }), cmd('section_add', { id: S2, project_id: P, name: 'Daarna' }),
@@ -36,8 +39,6 @@ async function scenario(c: any): Promise<void> {
     cmd('project_add', { id: LONG, name: 'Lange lijst' }),
     ...Array.from({ length: 40 }, (_, i) => cmd('task_add', { id: `dnd-long-${String(i).padStart(3, '0')}`, project_id: LONG, content: `Regel ${String(i + 1).padStart(2, '0')}` })),
   ]);
-  // een project van Bob waar Alice alleen lid van is
-  asBob([cmd('project_add', { id: 'dnd-bobs-project', name: 'Van Bob' }), cmd('project_share', { project_id: 'dnd-bobs-project', username: 'alice' })]);
   await waitFor(`[...document.querySelectorAll('.nav-label')].some((e) => e.textContent === 'Van Bob') && [...document.querySelectorAll('.nav-label')].some((e) => e.textContent === 'Naburig')`, 'projecten van de proef in de zijbalk', 15_000);
 
   // de lijsten Filters en Labels in de zijbalk nemen plaats in: klap ze in (zoals een gebruiker zou doen), zodat alle projecten in beeld blijven

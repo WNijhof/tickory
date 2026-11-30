@@ -601,6 +601,14 @@ async function scenario(c: any): Promise<void> {
     // aanraking op een telefoon: lang indrukken in de kalender kiest en tilt op
     await send('Emulation.setDeviceMetricsOverride', { width: 390, height: 844, deviceScaleFactor: 2, mobile: true });
     await sleep(400);
+    // aan het eind van de maand staat de taak in de volgende maand, en op een telefoon toont de maandlijst alleen de dagen van
+    // deze maand: dan eerst naar volgende maand (en daarna terug naar vandaag)
+    const shown = `(${item('Fiets maken')})?.getBoundingClientRect().height > 0`;
+    const nextMonth = !(await evaluate(shown));
+    if (nextMonth) {
+      await evaluate(`document.querySelector('[data-fk="cal-next"]').click()`);
+      await waitFor(shown, 'de taak in de lijst van volgende maand');
+    }
     await evaluate(`window.scrollTo(0, 0)`);
     await send('Emulation.setTouchEmulationEnabled', { enabled: true, maxTouchPoints: 1 });
     try {
@@ -618,6 +626,7 @@ async function scenario(c: any): Promise<void> {
       await sleep(300);
     }
     await stopSelecting();
+    if (nextMonth) await evaluate(`document.querySelector('[data-fk="cal-today"]').click()`);
     await evaluate(`document.querySelector('.view-switch [data-view-style="list"]').click()`);
     await waitFor(`document.querySelector('.group-title') && !document.querySelector('.cal')`, 'lijst terug');
     step('kalender: Ctrl-klik kiest taken, samen slepen naar een dag zet ze allemaal op die dag (met ongedaan maken), lang indrukken met een vinger tilt op en kiest');
