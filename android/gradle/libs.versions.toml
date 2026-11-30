@@ -1,9 +1,9 @@
 # Alle versies op één plek. Onderling gecontroleerd tegen de officiële tabellen (zie android/README.md):
 #   - Android Gradle Plugin 9.5 vraagt Gradle 9.6.0 of hoger en JDK 17 of hoger, en kent API-niveau 37.
 #   - Kotlin 2.4.21 (de nieuwste) is officieel getest met Gradle 7.6.3 t/m 9.7.0 en de Android Gradle Plugin 8.5.2 t/m 9.3.1.
-#     Met Gradle 9.9.1 en AGP 9.5.1 bouwt alles, slagen de tests en lint, en meldt Gradle niets verouderds
-#     (--warning-mode all, 2026-11-16). Komt er een Kotlin die deze versies wel noemt, dan die nemen.
-#   - Gradle zelf staat in gradle/wrapper/gradle-wrapper.properties (9.9.1).
+#     Met Gradle 9.9.2 en AGP 9.5.3 bouwt alles, slagen de tests en lint, en meldt Gradle niets verouderds
+#     (--warning-mode all, 2026-11-30). Komt er een Kotlin die deze versies wel noemt, dan die nemen.
+#   - Gradle zelf staat in gradle/wrapper/gradle-wrapper.properties (9.9.2).
 [versions]
 agp = "9.5.3"
 kotlin = "2.4.21"
