@@ -720,8 +720,11 @@ async function scenario(c: any): Promise<void> {
     await setPeriod('yesterday');
     await waitFor(`document.querySelectorAll('.group-title').length === 1 && !/vandaag/i.test(document.querySelector('.group-title').textContent)`, 'alleen gisteren');
     assert.equal((await groupTitles())[0], heads[1], 'de groep van gisteren');
+    // vorige maand: meestal niets, maar in de eerste dagen van de maand vallen gisteren of drie dagen geleden (zie completeAt) daarin
+    const inLastMonth = await evaluate<number>(`[-1, -3, -3].filter((o) => { const d = new Date(); d.setDate(d.getDate() + o); return d.getMonth() !== new Date().getMonth(); }).length`);
     await setPeriod('lastMonth');
-    await waitFor(`document.querySelectorAll('li.task').length === 0 && document.querySelector('.empty')`, 'vorige maand: niets');
+    if (inLastMonth === 0) await waitFor(`document.querySelectorAll('li.task').length === 0 && document.querySelector('.empty')`, 'vorige maand: niets');
+    else await waitFor(`document.querySelectorAll('li.task').length === ${inLastMonth}`, `vorige maand: ${inLastMonth} (begin van de maand)`);
     await setPeriod('custom');
     await waitFor(`document.querySelector('[data-fk="completed-from"]') && document.querySelector('[data-fk="completed-to"]')`, 'twee datumvelden');
     const todayC = await evaluate<string>(`new Date().toLocaleDateString('sv-SE')`);

@@ -1924,6 +1924,7 @@ export default {
   // ---------- completed tasks ----------
   'nav.completed': 'Completed',
   'project.completedMenu': 'View completed tasks',
+  'completed.back': 'Back',
   'completed.project': 'Project',
   'completed.period': 'Period',
   'completed.periodAll': 'All days',
@@ -1976,6 +1977,7 @@ export default {
   'productivity.turnOn': 'Turn on',
   'productivity.turnOff': 'Turn off productivity',
   'productivity.toCompleted': 'Go to Completed',
+  'productivity.back': 'Back',
   'productivity.refresh': 'Refresh',
   'productivity.updated': 'Updated: {when}.',
   'productivity.offlineCached': 'No connection. This is the overview from {when}.',

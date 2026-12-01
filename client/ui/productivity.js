@@ -1,4 +1,5 @@
-// Het scherm "Productiviteit" (route `{ type: 'productivity' }`, via Voltooid en Instellingen; geen eigen regel in de zijbalk):
+// Het scherm "Productiviteit" (route `{ type: 'productivity', from }`, via Vandaag, Voltooid en Instellingen; geen eigen regel in de
+// zijbalk, wel een knop Terug naar het scherm waar je vandaan kwam, `from`, zie core/backRoute.js):
 // vandaag en deze week tegenover je doelen, de reeksen dagen en weken, de laatste 7 dagen en de laatste 4 of 12 weken als
 // staafdiagram, deze week per project, en de doelen zelf. Plus de korte kop boven Voltooid (`completedHeader`).
 //
@@ -21,8 +22,11 @@ import { h, toast } from './dom.js';
 import { icon } from './icons.js';
 import { viewHooks } from './render.js';
 import { barChart } from './charts.js';
+import { backOf, withFrom } from '../core/backRoute.js';
 
 export const isProductivityRoute = (route) => Boolean(route) && route.type === 'productivity';
+/** Naar Productiviteit vanaf het scherm `here`, met Terug naar dat scherm. */
+export const productivityRoute = (here) => withFrom({ type: 'productivity' }, here);
 
 /** Op dit apparaat: 4, 12 of 52 weken in het weekdiagram. */
 const WEEK_CHOICES = [4, 12, 52];
@@ -172,6 +176,14 @@ export function installProductivity({ store, api, actions, handlers, navigate, g
 
   const settingsRow = (view) => view.settings.get(`settings-${store.userId}`) ?? null;
   const nameOf = (view) => (id) => view.projects.get(id)?.name ?? '';
+  /** Het scherm openen vanaf waar je nu bent (Vandaag, Voltooid): Terug brengt je daar weer. */
+  const openScreen = () => navigate(productivityRoute(getRoute()));
+  /** Waar Terug heen gaat: waar je vandaan kwam, en anders Vandaag. */
+  const backTarget = (route) => backOf(route) ?? { type: 'today' };
+  const backButton = (route) => h('button', {
+    class: 'button button-small button-ghost', type: 'button', 'aria-label': t('productivity.back'), title: t('productivity.back'),
+    dataset: { fk: 'productivity-back' }, onclick: () => navigate(backTarget(route)),
+  }, icon('chevronLeft'), h('span', { class: 'btn-label' }, t('productivity.back')));
 
   function status() {
     const st = feed.state;
@@ -194,7 +206,7 @@ export function installProductivity({ store, api, actions, handlers, navigate, g
     ensureFresh(s?.stale);
     const item = (label, value, extra = null) => h('span', { class: 'stats-strip-item' }, h('span', { class: 'stats-strip-label' }, label), ' ', h('strong', { class: 'stats-strip-value' }, value), extra);
     const open = h('button', {
-      class: 'button button-small stats-strip-open', type: 'button', dataset: { fk: 'productivity-open' }, onclick: () => navigate({ type: 'productivity' }),
+      class: 'button button-small stats-strip-open', type: 'button', dataset: { fk: 'productivity-open' }, onclick: openScreen,
     }, icon('chart'), h('span', {}, t('productivity.open')));
     if (!s) return h('section', { class: 'stats-strip', 'aria-label': t('productivity.headerLabel') }, h('span', { class: 'hint stats-strip-status', role: 'status' }, status()), open);
     return h('section', { class: 'stats-strip', 'aria-label': t('productivity.headerLabel') },
@@ -220,7 +232,7 @@ export function installProductivity({ store, api, actions, handlers, navigate, g
         s.today.met && h('span', { class: 'stats-strip-met' }, icon('check'), h('span', { class: 'sr-only' }, t('productivity.goalMet')))),
       h('span', { class: 'stats-strip-bar', 'aria-hidden': 'true' }, fill),
       s.dayStreak && s.dayStreak.current > 0 && h('span', { class: 'stats-strip-item' }, h('span', { class: 'stats-strip-label' }, t('productivity.dayStreak')), ' ', h('strong', { class: 'stats-strip-value' }, t('productivity.streakDays', { count: s.dayStreak.current }))),
-      h('button', { class: 'link-button stats-strip-link', type: 'button', dataset: { fk: 'productivity-open' }, onclick: () => navigate({ type: 'productivity' }) }, t('productivity.open')));
+      h('button', { class: 'link-button stats-strip-link', type: 'button', dataset: { fk: 'productivity-open' }, onclick: openScreen }, t('productivity.open')));
   }
 
   // ---------- de doelen (blijvende velden: een nieuw veld bij elke keer tekenen zou tijdens het typen zijn tekst kwijtraken) ----------
@@ -384,10 +396,10 @@ export function installProductivity({ store, api, actions, handlers, navigate, g
           rest > 0 && row(t('productivity.restProjects', { count: restProjects }), 'share-rest', rest)));
   }
 
-  viewHooks.productivity = ({ view, today }) => {
+  viewHooks.productivity = ({ view, route, today }) => {
     if (!enabled()) {
       return {
-        title: t('productivity.title'), count: null, lead: icon('chart'), actions: [],
+        title: t('productivity.title'), count: null, lead: icon('chart'), actions: [backButton(route)],
         nodes: [h('section', { class: 'stats-section stats-off' },
           h('p', { class: 'hint' }, t('productivity.off')),
           h('button', { class: 'button button-primary', type: 'button', dataset: { fk: 'productivity-on' }, onclick: () => setEnabled(true) }, t('productivity.turnOn')))],
@@ -403,9 +415,10 @@ export function installProductivity({ store, api, actions, handlers, navigate, g
       count: null,
       lead: icon('chart'),
       actions: [
+        backButton(route),
         h('button', {
           class: 'button button-small button-ghost', type: 'button', 'aria-label': t('productivity.toCompleted'), title: t('productivity.toCompleted'),
-          dataset: { fk: 'productivity-completed' }, onclick: () => navigate({ type: 'completed' }),
+          dataset: { fk: 'productivity-completed' }, onclick: () => navigate(withFrom({ type: 'completed' }, route)),
         }, icon('completed'), h('span', { class: 'btn-label' }, t('nav.completed'))),
         h('button', {
           class: 'button button-small', type: 'button', disabled: st.loading || !store.me, dataset: { fk: 'productivity-refresh' },
@@ -422,10 +435,10 @@ export function installProductivity({ store, api, actions, handlers, navigate, g
         h('section', { class: 'stats-section stats-about' },
           h('p', { class: 'hint' }, t('productivity.note')),
           h('p', { class: 'hint' }, t('productivity.retention', { days: STATS_MAX_DAYS })),
-          store.me && h('button', { class: 'button button-small', type: 'button', dataset: { fk: 'productivity-off' }, onclick: async () => { await setEnabled(false); navigate({ type: 'today' }); } }, t('productivity.turnOff'))),
+          store.me && h('button', { class: 'button button-small', type: 'button', dataset: { fk: 'productivity-off' }, onclick: async () => { await setEnabled(false); navigate(backTarget(route)); } }, t('productivity.turnOff'))),
       ],
     };
   };
 
-  return { completedHeader, todaySummary, forget: () => feed.forget(), feed };
+  return { completedHeader, todaySummary, forget: () => feed.forget(), feed, openScreen };
 }

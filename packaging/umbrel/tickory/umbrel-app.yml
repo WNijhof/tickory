@@ -2,7 +2,7 @@ manifestVersion: 1
 id: tickory
 category: files
 name: Tickory
-version: "0.13.2"
+version: "0.13.3"
 tagline: Your own to-do list and notes, a free Todoist alternative
 description: >-
   Tickory is a to-do list and notes app you host yourself: for you, your family or a small team.
@@ -17,8 +17,9 @@ description: >-
 
   Sign in with the username "umbrel" and the password shown here; you create the other accounts in the app.
 releaseNotes: >-
-  Completed tasks no longer have a button at the bottom of a project, board or label, as with Todoist. You find
-  them under Project… › View completed tasks, under Completed in the sidebar, or with the switch under Sort.
+  Productivity and Completed have a Back button to the list you came from (also the Android back button). Today,
+  Upcoming, filters, labels and projects have a Completed button at the top. Ticking off a task no longer makes the
+  list jump: the row folds away and the rest moves up calmly.
 developer: WNijhof
 website: https://wnijhof.github.io/tickory/en/
 dependencies: []

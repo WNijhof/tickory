@@ -1,0 +1,3 @@
+- Back button in Productivity and Completed (and the phone's back button) to the list you came from.
+- Completed button at the top of Today, Upcoming, filters, labels and projects.
+- Ticking off no longer makes the list jump: the row folds away calmly, also at the bottom of a long list.

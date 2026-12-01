@@ -165,8 +165,20 @@ export async function productivityScenario(c: any) {
   await clickText('Productiviteit', `document.querySelector('dialog[open]')`);
   await waitFor(`document.getElementById('view-title').textContent === 'Productiviteit'`, 'Productiviteit via Instellingen');
   assert.equal(await evaluate(`[...document.querySelectorAll('.nav-item .nav-label')].some((e) => e.textContent === 'Productiviteit')`), false, 'geen eigen regel in de zijbalk');
+  // Terug gaat naar waar je vandaan kwam (hier Vandaag), ook via Voltooid heen en terug, en met de terugknop van Android
+  assert.equal(await evaluate(`document.querySelector('[data-fk="productivity-back"]').getAttribute('aria-label')`), 'Terug');
   await click('[data-fk="productivity-completed"]');
-  await waitFor(`document.getElementById('view-title').textContent === 'Voltooid'`, 'terug naar Voltooid');
+  await waitFor(`document.getElementById('view-title').textContent === 'Voltooid'`, 'naar Voltooid');
+  await click('[data-fk="completed-back"]');
+  await waitFor(`document.getElementById('view-title').textContent === 'Productiviteit'`, 'Terug uit Voltooid: weer Productiviteit');
+  await click('[data-fk="productivity-back"]');
+  await waitFor(`document.getElementById('view-title').textContent === 'Vandaag'`, 'Terug uit Productiviteit: weer Vandaag');
+  await nav('Voltooid');
+  await waitFor(`document.querySelector('.stats-strip-open')`, 'de knop boven Voltooid');
+  await click('.stats-strip-open');
+  await waitFor(`document.getElementById('view-title').textContent === 'Productiviteit'`, 'Productiviteit vanuit Voltooid');
+  assert.equal(await evaluate(`window.tickoryBack()`), true, 'de terugknop van Android');
+  await waitFor(`document.getElementById('view-title').textContent === 'Voltooid'`, 'de terugknop van Android: weer Voltooid');
   await evaluate(`localStorage.removeItem('tickory.productivityWeeks')`);
   // opruimen voor de rest van de test: de taken weg (de afvinkingen blijven in het logboek en tellen dus nog)
   const counted = todayOnServer();
@@ -175,5 +187,5 @@ export async function productivityScenario(c: any) {
   assert.equal(todayOnServer(), counted, 'een verwijderde taak neemt haar afvinking niet mee');
   await nav(startView);
   await waitFor(`document.getElementById('view-title').textContent === ${js(startView)}`, 'terug bij het begin');
-  step('productiviteit: ook via Instellingen te openen, zonder eigen regel in de zijbalk, met een knop terug naar Voltooid');
+  step('productiviteit: ook via Instellingen te openen, zonder eigen regel in de zijbalk, met een knop naar Voltooid en Terug naar waar je vandaan kwam (ook met de terugknop van Android)');
 }

@@ -1,7 +1,8 @@
 // Het overzicht "Voltooid": alle afgevinkte taken, nieuwste eerst, per dag van afvinken, voor alle projecten of één project, met zoeken en
 // een knop om een taak terug te zetten. De logica (welke taken, groeperen per dag) staat in core/completed.js; dit bestand tekent en
 // haakt aan via `sidebarHooks` (de regel onder Binnenkort) en `viewHooks.completed` (zie ui/render.js). De route is
-// `{ type: 'completed' }` of `{ type: 'completed', id: <project> }`.
+// `{ type: 'completed' }` of `{ type: 'completed', id: <project> }`; via de knop Voltooid bovenaan een lijst onthoudt de route ook waar je
+// vandaan kwam (`from`, core/backRoute.js), en dan staat er een knop Terug.
 //
 // Het scherm tekent maar een deel van de lijst (`PAGE` taken, daarna "Meer tonen"): een lijst van duizenden voltooide taken blijft zo vlot.
 
@@ -12,6 +13,7 @@ import { t } from '../core/i18n.js';
 import { h } from './dom.js';
 import { icon } from './icons.js';
 import { sidebarHooks, viewHooks } from './render.js';
+import { backOf, withFrom } from '../core/backRoute.js';
 
 /** Hoeveel voltooide taken er per keer getekend worden. */
 export const PAGE = 100;
@@ -118,7 +120,7 @@ export function installCompleted({ store, handlers, getRoute, header = null, api
 
     const select = h('select', {
       class: 'field', 'aria-label': t('completed.project'), dataset: { fk: 'completed-project' },
-      onchange: (e) => { state.limit = PAGE; handlers.navigate(e.target.value ? { type: 'completed', id: e.target.value } : { type: 'completed' }); },
+      onchange: (e) => { state.limit = PAGE; handlers.navigate(withFrom(e.target.value ? { type: 'completed', id: e.target.value } : { type: 'completed' }, route)); },
     },
     h('option', { value: '' }, t('completed.allProjects')),
     withCounts.map(({ project, count }) => h('option', { value: project.id, selected: project.id === projectId }, t('completed.projectOption', { name: project.name, count }))));
@@ -138,11 +140,15 @@ export function installCompleted({ store, handlers, getRoute, header = null, api
 
     const title = projectId ? `${t('nav.completed')} · ${view.projects.get(projectId).name}` : t('nav.completed');
     const nothingAtAll = !projectId && state.query.trim() === '' && state.period === 'all' && all.length === 0;
+    const back = backOf(route); // via de knop Voltooid bovenaan een lijst (of vanuit Productiviteit): terug daarheen
     return {
       title,
       count: total,
       lead: icon('completed'),
-      actions: [],
+      actions: back ? [h('button', {
+        class: 'button button-small button-ghost', type: 'button', 'aria-label': t('completed.back'), title: t('completed.back'),
+        dataset: { fk: 'completed-back' }, onclick: () => handlers.navigate(back),
+      }, icon('chevronLeft'), h('span', { class: 'btn-label' }, t('completed.back')))] : [],
       nodes: [
         !projectId && header && header({ view, today }),
         h('div', { class: 'completed-tools' }, select, period, search),

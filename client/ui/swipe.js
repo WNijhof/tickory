@@ -13,6 +13,7 @@ import { t } from '../core/i18n.js';
 import { dateDialog } from './bulkDialogs.js';
 import { h } from './dom.js';
 import { icon } from './icons.js';
+import { leaveRow } from './render.js';
 
 const START = 14;
 
@@ -105,8 +106,13 @@ export function installSwipe({ content, store, handlers, selection = null, getPr
     setTimeout(() => window.dispatchEvent(new Event('swipe-done')), 0);
     if (!action) { reset(); return; }
     if (action === 'complete') {
-      row.style.transform = 'translateX(100%)';
       reset(false);
+      // de regel blijft rechts uit beeld en klapt dan dicht, zodat de regels eronder rustig omhoog schuiven (ui/render.js); een
+      // terugkerende taak blijft meestal staan met haar volgende datum (en met Voltooide taken tonen blijft elke taak staan): die komt gewoon terug
+      if (!task.due?.recurrence && !handlers.keepsDone?.('main')) {
+        row.style.transform = 'translateX(100%)';
+        await leaveRow(row);
+      }
       await handlers.toggle(task);
       return;
     }

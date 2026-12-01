@@ -1921,6 +1921,7 @@ export default {
   // ---------- voltooide taken ----------
   'nav.completed': 'Voltooid',
   'project.completedMenu': 'Voltooide taken bekijken',
+  'completed.back': 'Terug',
   'completed.project': 'Project',
   'completed.period': 'Periode',
   'completed.periodAll': 'Alle dagen',
@@ -1973,6 +1974,7 @@ export default {
   'productivity.turnOn': 'Aanzetten',
   'productivity.turnOff': 'Productiviteit uitzetten',
   'productivity.toCompleted': 'Naar Voltooid',
+  'productivity.back': 'Terug',
   'productivity.refresh': 'Vernieuwen',
   'productivity.updated': 'Bijgewerkt: {when}.',
   'productivity.offlineCached': 'Geen verbinding. Dit is het overzicht van {when}.',

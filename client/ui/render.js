@@ -36,6 +36,7 @@ import { boardView } from './board.js';
 import { calendarView } from './calendar.js';
 import { upcomingStyle, viewSwitch } from './viewSwitch.js';
 import { canEditProject } from '../core/access.js';
+import { withFrom } from '../core/backRoute.js';
 
 const sameRoute = (a, b) => a.type === b.type && (a.id ?? null) === (b.id ?? null);
 
@@ -276,6 +277,74 @@ function ensureActions(li, model) {
     make('more', 'more', t('task.actionMore', { name: model.content }), t('task.actionMoreTitle'))));
 }
 
+// ---------- een afgevinkte regel rustig laten verdwijnen ----------
+//
+// Na afvinken verdwijnt de regel uit de lijst. Zonder meer schieten de regels eronder dan in één keer omhoog; en staat je lijst
+// onderaan (de laatste boodschappen), dan wordt de pagina korter en schuift de browser juist alles erboven omlaag. Daarom klapt de
+// regel eerst dicht (leaveRow) en houdt de lijst zolang haar hoogte vast (holdHeight): de regels eronder schuiven altijd rustig
+// omhoog en wat erboven staat, blijft staan. Die hoogte laat los zodra dat kan zonder verspringen (je scrolt weer omhoog, zodat het
+// einde van de lijst onder de rand van het scherm valt) en bij een ander scherm in die kolom (paneShown, vanuit app.js).
+
+const reducedMotion = () => Boolean(globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches);
+/** De lijsten (#content, #side-content) waarvan de hoogte nu vastgehouden wordt. */
+const heldBoxes = new Set();
+/** Per lijst het scherm dat er het laatst in getekend is (zie paneShown). */
+const shownIn = new WeakMap();
+let watchingScroll = false;
+
+function releaseHeight(box) {
+  box.style.minHeight = '';
+  heldBoxes.delete(box);
+}
+
+/** Loslaten waar dat kan: het einde van de lijst zelf (zonder de vastgehouden ruimte) valt onder de rand van het scherm of de kolom. */
+function releaseWhereHarmless() {
+  for (const box of heldBoxes) {
+    if (!box.isConnected) { releaseHeight(box); continue; }
+    const end = box.lastElementChild?.getBoundingClientRect().bottom ?? box.getBoundingClientRect().top;
+    const pane = box.closest('#main-pane, #side-pane');
+    const visibleBottom = Math.min(globalThis.innerHeight, pane ? pane.getBoundingClientRect().bottom : Infinity);
+    if (end >= visibleBottom) releaseHeight(box);
+  }
+}
+
+/** Houd de hoogte van de lijst van `el` vast (CSSOM, geen style-attribuut: de Content-Security-Policy staat dat niet toe). */
+export function holdHeight(el) {
+  const box = el.closest?.('#content, #side-content');
+  if (!box) return;
+  const height = Math.ceil(box.getBoundingClientRect().height);
+  if (!(parseFloat(box.style.minHeight) >= height)) box.style.minHeight = `${height}px`;
+  heldBoxes.add(box);
+  if (!watchingScroll) {
+    watchingScroll = true;
+    // scroll bubbelt niet; met capture komt ook het scrollen van een kolom (naast elkaar) hier langs
+    document.addEventListener('scroll', () => { if (heldBoxes.size > 0) releaseWhereHarmless(); }, { capture: true, passive: true });
+  }
+}
+
+/** Na het tekenen van een kolom (app.js): staat er een ander scherm in dan de vorige keer, dan mag de lijst weer haar eigen hoogte hebben. */
+export function paneShown(box, routeKey) {
+  if (shownIn.get(box) === routeKey) return;
+  shownIn.set(box, routeKey);
+  if (heldBoxes.has(box)) releaseHeight(box);
+}
+
+/**
+ * Klap een regel dicht (vervaagt verder, hoogte naar 0), zodat de regels eronder rustig omhoog schuiven; daarna haalt het afvinken
+ * hem echt weg. De regel blijft dichtgeklapt staan tot het scherm opnieuw getekend is. Zonder animatie (minder beweging): meteen klaar.
+ */
+export function leaveRow(li) {
+  holdHeight(li);
+  if (reducedMotion() || !li.isConnected || typeof li.animate !== 'function') return Promise.resolve();
+  const height = li.getBoundingClientRect().height;
+  li.classList.add('task-leaving');
+  const anim = li.animate([
+    { height: `${height}px`, opacity: 0.35 },
+    { height: '0px', opacity: 0, paddingTop: '0px', paddingBottom: '0px', borderBottomWidth: '0px' },
+  ], { duration: 180, easing: 'ease-in', fill: 'forwards' });
+  return anim.finished.then(() => {}, () => {});
+}
+
 /**
  * Koppelt het gedrag van de takenlijst (afvinken, openen, in- en uitklappen, snelle knoppen) aan de vaste houder van de lijst.
  * Eén keer aanroepen; werkt voor alle regels, ook de latere.
@@ -307,14 +376,21 @@ export function bindList(container, handlers, pane = 'main') {
         handlers.toggle(task);
         return;
       }
-      // een korte animatie voordat de taak uit de lijst verdwijnt (niet bij "minder beweging")
-      if (globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches) {
+      // een korte animatie voordat de taak uit de lijst verdwijnt (niet bij "minder beweging"): vervagen, dan dichtklappen (leaveRow)
+      if (reducedMotion()) {
+        holdHeight(li);
         handlers.toggle(task);
         return;
       }
       li.classList.add('task-completing');
       control.setAttribute('aria-pressed', 'true');
-      setTimeout(() => handlers.toggle(rowCache.get(li.dataset.id)?.task ?? task), 280);
+      holdHeight(li);
+      setTimeout(async () => {
+        const now = rowCache.get(li.dataset.id)?.task ?? task;
+        // niet dichtklappen wat blijft staan: een terugkerende taak (met de volgende datum), of elke taak als de lijst afgevinkte taken toont
+        if (!now.due?.recurrence && !handlers.keepsDone?.(pane)) await leaveRow(li);
+        handlers.toggle(now);
+      }, 280);
       return;
     }
     if (act === 'restore') handlers.restoreTask?.(task);
@@ -500,6 +576,15 @@ const optionsButton = (handlers, route, options) => h('button', {
   'aria-haspopup': 'dialog', dataset: { fk: 'list-options' }, onclick: () => handlers.viewOptions(route),
 }, icon('sliders'), h('span', { class: 'btn-label' }, t('listopt.button')));
 
+/**
+ * De knop "Voltooid" bovenaan een lijst: naar het overzicht Voltooid (bij een project alleen dat project), met een knop Terug naar
+ * deze lijst (core/backRoute.js). Afgevinkte taken staan niet meer onderaan de lijsten zelf.
+ */
+export const completedButton = (handlers, route, projectId = null) => h('button', {
+  class: 'button button-small button-ghost btn-completed', type: 'button', 'aria-label': t('project.completedMenu'), title: t('project.completedMenu'),
+  dataset: { fk: 'list-completed' }, onclick: () => handlers.navigate(withFrom(projectId ? { type: 'completed', id: projectId } : { type: 'completed' }, route)),
+}, icon('completed'), h('span', { class: 'btn-label' }, t('nav.completed')));
+
 /** Groepen van een eigen indeling (`groupRows`) als blokken met een kop en het aantal; zonder plek om te slepen of toe te voegen. */
 const optionGroups = (groups, make) => groups.map((g) => group({ title: g.title, rows: make(g), total: g.tasks }));
 
@@ -540,7 +625,7 @@ export function mainView({ view, route, today, now, showCompleted, handlers, me 
       title: t('nav.today'),
       count: total,
       lead: icon('today'),
-      actions: [optionsButton(handlers, route, opts)],
+      actions: [optionsButton(handlers, route, opts), completedButton(handlers, route)],
       nodes: grouped
         ? [handlers.todaySummary?.({ view, today }), ...optionGroups(grouped, (g) => rows(g.rows, true)), total === 0 && emptyState({ title: t('view.todayEmptyTitle'), text: t('view.todayEmpty') }), addInline(handlers, { due: 'today' })]
         : [
@@ -567,7 +652,8 @@ export function mainView({ view, route, today, now, showCompleted, handlers, me 
     const switcher = viewSwitch({ styles: ['list', 'calendar'], current: style, onChange: (next) => handlers.setUpcomingStyle(next) });
     if (style === 'calendar') {
       return finish({
-        title: t('nav.upcoming'), count: null, lead: icon('upcoming'), actions: onPhone() ? [optionsButton(handlers, route, opts), switcher] : [switcher],
+        title: t('nav.upcoming'), count: null, lead: icon('upcoming'),
+        actions: onPhone() ? [optionsButton(handlers, route, opts), completedButton(handlers, route), switcher] : [completedButton(handlers, route), switcher],
         nodes: [calendarView({ calendarKey: 'upcoming', tasks: [...view.tasks.values()], view, today, handlers, showProject: true, addTarget: {}, canEdit: (task) => canEditProject(view, task.project_id, me?.id) })],
       });
     }
@@ -588,7 +674,7 @@ export function mainView({ view, route, today, now, showCompleted, handlers, me 
       title: t('nav.upcoming'),
       count: total,
       lead: icon('upcoming'),
-      actions: [optionsButton(handlers, route, opts), switcher],
+      actions: [optionsButton(handlers, route, opts), completedButton(handlers, route), switcher],
       nodes: grouped
         ? [strip, ...optionGroups(grouped, (g) => rows(g.rows, true))]
         : [
@@ -632,6 +718,8 @@ export function mainView({ view, route, today, now, showCompleted, handlers, me 
   const actions = [
     (style === 'list' || onPhone()) && optionsButton(handlers, route, opts), // op een telefoon staat Lijst/Bord/Kalender in dat venster
     viewSwitch({ styles: VIEW_STYLES, current: style, onChange: (next) => handlers.setViewStyle(project, next) }),
+    // op een telefoon past er niet nog een knop naast de naam; daar staat Voltooide taken bekijken in het menu ⋯ (de Inbox heeft dat niet)
+    (inbox || !onPhone()) && completedButton(handlers, route, project.id),
     headButton('btn-comments', 'comment', comments > 0 ? t('comment.projectButtonCount', { count: comments }) : t('comment.projectButton'), () => handlers.projectComments(project), { 'aria-label': t('comment.projectButtonLabel', { count: comments }) }),
     !inbox && headButton('btn-share', readOnly ? 'eye' : 'users', readOnly ? t('project.members') : isShared(view, project.id) ? t('project.shared') : t('project.share'), () => handlers.shareProject(project)),
     !inbox && headButton('btn-menu', 'more', t('project.menu'), () => handlers.projectMenu(project)),

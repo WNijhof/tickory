@@ -230,8 +230,87 @@ export async function listsScenario(c: any) {
   await click('[data-fk="viewstyle:list"]');
   step('een projectbeschrijving met opmaak en een klikbare link onder de titel, en een sectiebeschrijving via het sectiemenu; de kalender gekleurd per project en weer per prioriteit; met zondag als eerste dag begint de kalender op zondag');
 
+  // ---- de knop Voltooid bovenaan een lijst, met Terug (ook de terugknop van Android) ----
+  const title = () => evaluate<string>(`document.getElementById('view-title').textContent`);
+  // een afgevinkte taak, zodat het project in Voltooid te kiezen is
+  await as([['task_add', { id: 'e2elijsttaak0099', project_id: P, content: 'Al gedaan' }], ['task_complete', { id: 'e2elijsttaak0099' }]]);
+  await waitFor(`await ${SYNCED}`, 'gesynchroniseerd');
+  await nav('Lijstproef');
+  await waitFor(`document.getElementById('view-title').textContent === 'Lijstproef'`, 'het project');
+  await click('[data-fk="list-completed"]');
+  await waitFor(`document.getElementById('view-title').textContent === 'Voltooid · Lijstproef'`, 'Voltooid van dit project');
+  assert.equal(await evaluate(`document.querySelector('[data-fk="completed-back"]').getAttribute('aria-label')`), 'Terug');
+  await click('[data-fk="completed-back"]');
+  await waitFor(`document.getElementById('view-title').textContent === 'Lijstproef'`, 'Terug: weer het project');
+  await nav('Vandaag');
+  await waitFor(`document.getElementById('view-title').textContent === 'Vandaag'`, 'Vandaag');
+  await click('[data-fk="list-completed"]');
+  await waitFor(`document.getElementById('view-title').textContent === 'Voltooid'`, 'Voltooid vanuit Vandaag');
+  // een ander project kiezen in Voltooid: Terug gaat nog steeds naar Vandaag
+  await evaluate(`(() => { const s = document.querySelector('[data-fk="completed-project"]'); s.value = ${js(P)}; s.dispatchEvent(new Event('change', { bubbles: true })); })()`);
+  await waitFor(`document.getElementById('view-title').textContent === 'Voltooid · Lijstproef'`, 'een ander project gekozen');
+  assert.equal(await evaluate(`window.tickoryBack()`), true, 'de terugknop van Android gaat terug');
+  await waitFor(`document.getElementById('view-title').textContent === 'Vandaag'`, 'de terugknop van Android: weer Vandaag');
+  await nav('Voltooid');
+  await waitFor(`document.getElementById('view-title').textContent === 'Voltooid'`, 'Voltooid via de zijbalk');
+  assert.equal(await evaluate(`Boolean(document.querySelector('[data-fk="completed-back"]'))`), false, 'via de zijbalk: geen Terug');
+  for (const where of ['Aankomend']) {
+    await nav(where);
+    await waitFor(`document.getElementById('view-title').textContent === ${js(where)} && document.querySelector('[data-fk="list-completed"]')`, `de knop Voltooid bij ${where}`);
+  }
+  step(`de knop Voltooid bovenaan Vandaag, Aankomend en een project, met Terug naar die lijst (ook na een ander project kiezen en met de terugknop van Android); via de zijbalk geen Terug (nu: ${await title()})`);
+
+  // ---- rustig afvinken onderaan een lange lijst op een telefoon (boodschappen in de winkel) ----
+  const Q = 'e2elijstlang0001';
+  const items = Array.from({ length: 24 }, (_, i) => `Boodschap ${String(i + 1).padStart(2, '0')}`);
+  await as([['project_add', { id: Q, name: 'Lange lijst' }], ...items.map((content, i): [string, object] => ['task_add', { id: `e2elijstlang${String(i + 100).padStart(4, '0')}`, project_id: Q, content }])]);
+  await waitFor(`[...document.querySelectorAll('.nav-item .nav-label')].some((e) => e.textContent === 'Lange lijst')`, 'de lange lijst komt binnen', 15_000);
+  await c.send('Emulation.setDeviceMetricsOverride', { width: 390, height: 844, deviceScaleFactor: 2, mobile: true });
+  await c.send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value: 'no-preference' }] });
+  await nav('Vandaag');
+  await waitFor(`document.getElementById('view-title').textContent === 'Vandaag' && document.querySelector('[data-fk="list-completed"]')`, 'op een telefoon: Voltooid bij Vandaag');
+  await nav('Lange lijst');
+  await waitFor(`document.querySelectorAll('#content .task').length === 24`, 'de lange lijst');
+  assert.equal(await evaluate(`Boolean(document.querySelector('[data-fk="list-completed"]'))`), false, 'op een telefoon staat Voltooid bij een project in het menu ⋯ (de naam moet passen)');
+  const place = (name: string) => `Math.round([...document.querySelectorAll('#content .task')].find((l) => l.querySelector('.task-title').textContent === ${js(name)})?.getBoundingClientRect().top ?? -1)`;
+  const tick = (name: string) => evaluate(`[...document.querySelectorAll('#content .task')].find((l) => l.querySelector('.task-title').textContent === ${js(name)}).querySelector('.check').click()`);
+  await evaluate(`window.scrollTo(0, document.documentElement.scrollHeight)`);
+  await c.sleep(300);
+  const scrolled = await evaluate<number>(`Math.round(scrollY)`);
+  assert.ok(scrolled > 200, `onderaan de lijst gescrold (${scrolled})`);
+  for (const [gone, above, below] of [['Boodschap 22', 'Boodschap 21', 'Boodschap 23'], ['Boodschap 23', 'Boodschap 21', 'Boodschap 24']]) {
+    const aboveAt = await evaluate<number>(place(above));
+    const belowAt = await evaluate<number>(place(below));
+    await tick(gone);
+    await c.sleep(150);
+    assert.equal(await evaluate(`Boolean([...document.querySelectorAll('#content .task')].find((l) => l.querySelector('.task-title').textContent === ${js(gone)})?.classList.contains('task-completing'))`), true, 'eerst vervaagt de regel');
+    await waitFor(`![...document.querySelectorAll('#content .task .task-title')].some((e) => e.textContent === ${js(gone)})`, `${gone} is weg`);
+    await c.sleep(100);
+    assert.equal(await evaluate<number>(`Math.round(scrollY)`), scrolled, `${gone}: de lijst schuift niet (de pagina wordt niet korter)`);
+    assert.equal(await evaluate<number>(place(above)), aboveAt, `${gone}: wat erboven staat, blijft staan`);
+    assert.equal(await evaluate<number>(place(below)), belowAt - (belowAt - aboveAt) / 2, `${gone}: de regel eronder schuift omhoog`);
+  }
+  await waitFor(`await ${SYNCED}`, 'afgevinkt en gesynchroniseerd');
+  assert.equal(serverState().tasks.filter((x: any) => x.project_id === Q && x.checked).length, 2, 'beide echt afgevinkt');
+  assert.notEqual(await evaluate(`document.getElementById('content').style.minHeight`), '', 'de lijst houdt haar hoogte vast');
+  await shot('afvinken-onderaan-telefoon');
+  // omhoog scrollen: de vastgehouden ruimte mag weg zonder dat er iets verspringt
+  await evaluate(`window.scrollTo(0, 0)`);
+  await waitFor(`document.getElementById('content').style.minHeight === ''`, 'omhoog gescrold: de lijst heeft weer haar eigen hoogte');
+  // en bij een ander scherm
+  await evaluate(`window.scrollTo(0, document.documentElement.scrollHeight)`);
+  await c.sleep(200);
+  await tick('Boodschap 24');
+  await waitFor(`![...document.querySelectorAll('#content .task .task-title')].some((e) => e.textContent === 'Boodschap 24')`, 'Boodschap 24 is weg');
+  assert.notEqual(await evaluate(`document.getElementById('content').style.minHeight`), '');
+  await nav('Vandaag');
+  await waitFor(`document.getElementById('view-title').textContent === 'Vandaag' && document.getElementById('content').style.minHeight === ''`, 'een ander scherm: de eigen hoogte');
+  await c.send('Emulation.setEmulatedMedia', { features: [] });
+  await c.send('Emulation.setDeviceMetricsOverride', { width: 1280, height: 860, deviceScaleFactor: 1, mobile: false });
+  step('afvinken onderaan een lange lijst op een telefoon: de regel vervaagt en klapt dicht, de regels eronder schuiven omhoog en wat erboven staat, blijft staan; de vastgehouden ruimte gaat weg bij omhoog scrollen of een ander scherm');
+
   // ---- opruimen ----
-  await as([['project_delete', { id: P }], ['label_delete', { id: 'e2elijstlabel001' }]]);
+  await as([['project_delete', { id: P }], ['project_delete', { id: Q }], ['label_delete', { id: 'e2elijstlabel001' }]]);
   await nav(startView);
   await waitFor(`document.getElementById('view-title').textContent === ${js(startView)}`, 'terug bij het begin');
 }

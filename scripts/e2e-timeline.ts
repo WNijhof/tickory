@@ -75,6 +75,11 @@ export async function timelineScenario(c: any) {
 
   // ---- uit In te plannen naar het raster (14:00) ----
   const plan = `[...document.querySelectorAll('.tl-plan-item')].find((li) => li.dataset.taskId === 'e2etl-zonder0001')`;
+  // de taak en 14:00 allebei in beeld, los van hoe hoog de kop is (met meer knoppen loopt die over twee regels): de pagina naar
+  // boven, en in de tijdlijn 14:00 in het midden
+  await evaluate(`window.scrollTo(0, 0)`);
+  await evaluate(`(() => { const s = document.querySelector('.tl-scroll'); s.scrollTop = Math.max(0, 14 * ${hour} - s.clientHeight / 2); })()`);
+  await sleep(150);
   const from = await center(`${plan}.querySelector('.tl-open')`);
   const col = await evaluate<{ x: number; top: number }>(`(() => { const r = document.querySelector('.tl-col[data-tl-day="${tomorrow}"]').getBoundingClientRect(); return { x: r.left + r.width / 2, top: r.top }; })()`);
   await drag(from, { x: col.x, y: col.top + 14 * hour + 3 });

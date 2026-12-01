@@ -317,6 +317,8 @@ button.chip-due-edit:hover { text-decoration: underline; }
 .task-completing { animation: task-fade 0.28s ease-in forwards; }
 @keyframes check-pop { 0% { transform: scale(1); } 45% { transform: scale(1.3); } 100% { transform: scale(1); } }
 @keyframes task-fade { 0%, 40% { opacity: 1; } 100% { opacity: 0.35; } }
+/* daarna klapt de regel dicht (ui/render.js, leaveRow): de inhoud valt weg binnen de krimpende regel, en tikken kan er niet meer op */
+.task-leaving { overflow: hidden; pointer-events: none; }
 .task-content { grid-column: 2; min-width: 0; padding: 10px 4px 10px 0; display: flex; flex-direction: column; gap: 3px; }
 .task-body {
   min-width: 0; border: 0; background: none; text-align: left; padding: 0; display: flex; flex-direction: column; gap: 1px; border-radius: 6px; cursor: pointer;

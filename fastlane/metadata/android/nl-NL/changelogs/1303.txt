@@ -1,0 +1,3 @@
+- Knop Terug in Productiviteit en Voltooid (en de terugknop van de telefoon) naar de lijst waar je vandaan kwam.
+- Knop Voltooid bovenaan Vandaag, Aankomend, filters, labels en projecten.
+- Afvinken laat de lijst niet meer verspringen: de regel klapt rustig dicht, ook onderaan een lange lijst.

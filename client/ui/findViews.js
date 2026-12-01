@@ -12,7 +12,7 @@ import { calendarView } from './calendar.js';
 import { h } from './dom.js';
 import { errorBlock, filterContext } from './filterDialog.js';
 import { icon } from './icons.js';
-import { dot } from './render.js';
+import { completedButton, dot } from './render.js';
 import { viewSwitch } from './viewSwitch.js';
 
 // Lijst of kalender per filter, alleen op dit apparaat (zoals Lijst of Kalender in Aankomend). Zonder opslag: altijd de lijst.
@@ -48,6 +48,7 @@ export function filterView(ctx, api) {
   const style = outcome.ok ? filterStyle(filter.id) : 'list';
   const actions = [
     outcome.ok && viewSwitch({ styles: ['list', 'calendar'], current: style, onChange: (next) => { setFilterStyle(filter.id, next); handlers.refresh(); } }),
+    completedButton(handlers, route),
     headButton('btn-edit', 'pencil', t('filter.editButton'), () => api.editFilter(filter)),
     headButton('btn-menu', 'more', t('filter.more'), () => api.filterMenu(filter)),
   ].filter(Boolean);
@@ -105,9 +106,12 @@ export function labelView(ctx, api) {
   const open = tasks.filter((x) => !x.checked).length;
   return {
     title: `@${label.name}`, count: open, lead: dot(label.color, 'dot-large'),
-    actions: foreign ? [] : [
-      headButton('btn-edit', 'pencil', t('label.editButton'), () => api.editLabel(label)),
-      headButton('btn-menu', 'more', t('label.more'), () => api.labelMenu(label)),
+    actions: [
+      completedButton(handlers, route),
+      ...(foreign ? [] : [
+        headButton('btn-edit', 'pencil', t('label.editButton'), () => api.editLabel(label)),
+        headButton('btn-menu', 'more', t('label.more'), () => api.labelMenu(label)),
+      ]),
     ],
     nodes: [
       foreign && h('div', { class: 'banner', role: 'status' }, h('span', {}, t('label.foreignBanner'))),

@@ -29,7 +29,7 @@ import { highlightInput } from './quickHighlight.js';
 import { openTaskMenu } from './taskMenu.js';
 import { taskLink } from '../core/duplicate.js';
 import { SPLIT_MIN_WIDTH, activate, backFromNote, closePane, navigateIn, noteRoute, openBeside, parseSide, settle, swapPanes } from '../core/split.js';
-import { bindList, mainView, sidebar, sidebarHooks } from './render.js';
+import { bindList, mainView, paneShown, sidebar, sidebarHooks } from './render.js';
 import { createDragDrop } from './dragdrop.js';
 import { installSelection } from './selection.js';
 import { installCompleted, isCompletedRoute } from './completed.js';
@@ -71,7 +71,8 @@ import { installNotes, isNotesRoute, noteIdFromHash } from './notes.js';
 import { listOptionsDialog } from './listOptionsDialog.js';
 import { installInbox } from './inbox.js';
 import { installActivity } from './activity.js';
-import { installProductivity, isProductivityRoute } from './productivity.js';
+import { installProductivity, isProductivityRoute, productivityRoute } from './productivity.js';
+import { backOf, withFrom } from '../core/backRoute.js';
 import { helpRouteFromHash, installHelp, isHelpRoute } from './help.js';
 import { canEditProject, editableProjectList } from '../core/access.js';
 
@@ -212,6 +213,7 @@ function render() {
     unmountNote('main'); // een open notitie eerst netjes sluiten (bewaren), dan pas de lijst
     replace($('content'), main.nodes);
   }
+  paneShown($('content'), routeKeyOf(ui.route)); // een ander scherm: de lijst mag weer haar eigen hoogte hebben (zie leaveRow in ui/render.js)
   renderSide(today, split);
   if (focused && document.activeElement === document.body) {
     const scope = focusedSide ? [...$('side-pane').querySelectorAll(`[data-fk="${CSS.escape(focused)}"]`)]
@@ -285,6 +287,9 @@ function paneButtons(pane) {
   ];
 }
 
+/** Welk scherm (soort en id), los van waar je vandaan kwam. */
+const routeKeyOf = (route) => `${route.type}:${route.id ?? ''}`;
+
 function renderSide(today, split) {
   const pane = $('side-pane');
   pane.hidden = !split;
@@ -306,6 +311,7 @@ function renderSide(today, split) {
     unmountNote('side');
     replace($('side-content'), view.nodes);
   }
+  paneShown($('side-content'), routeKeyOf(route));
 }
 
 /** Een open notitie in een kolom: de editor van ui/noteEditor.js, in de kolom in plaats van in een venster. */
@@ -547,6 +553,11 @@ const handlers = {
 
   /** Tekent het scherm opnieuw (voor onderdelen met eigen schermtoestand, zoals de gekozen maand van de kalender). */
   refresh: () => render(),
+  /** Blijft een afgevinkte taak in deze kolom staan (Voltooide taken tonen, onder Sorteren)? Dan klapt haar regel niet dicht (ui/render.js). */
+  keepsDone(pane = 'main') {
+    const route = pane === 'side' ? ui.side : ui.route;
+    return route?.type === 'project' && ui.showCompleted.has(route.id);
+  },
 
   async toggle(task) {
     if (!canEditProject(store.view, task.project_id, store.userId)) return handlers.readOnlyNotice(task);
@@ -844,7 +855,7 @@ const handlers = {
     } else if (choice === 'favorite') {
       await actions.updateProject(project.id, { is_favorite: !project.is_favorite });
     } else if (choice === 'completed') {
-      navigate({ type: 'completed', id: project.id });
+      navigate(withFrom({ type: 'completed', id: project.id }, shownRoute())); // met Terug naar waar je was
     } else if (choice === 'archive') {
       await actions.archiveProject(project.id);
       navigate({ type: 'project', id: inboxId() });
@@ -977,7 +988,7 @@ async function runSetting(choice, pane) {
       announceImport(result, navigate);
       return 'close';
     }
-    case 'productivity': navigate({ type: 'productivity' }); return 'close';
+    case 'productivity': navigate(productivityRoute(shownRoute())); return 'close';
     case 'help': navigate({ type: 'help' }); return 'close';
     case 'whatsnew': window.open(RELEASES_URL, '_blank', 'noopener'); return pane ? 'idle' : 'close';
     case 'sync': sync.requestSync(0); return pane ? 'idle' : 'close';
@@ -1529,7 +1540,7 @@ async function boot() {
     { id: 'completed', label: t('cmd.goCompleted'), icon: 'completed', run: () => navigate({ type: 'completed' }) },
     { id: 'notes', label: t('cmd.goNotes'), icon: 'note', run: () => navigate({ type: 'notes' }) },
     { id: 'new-note', label: t('cmd.newNote'), icon: 'note', keys: ['N'], run: () => notesUi?.newNote() },
-    { id: 'productivity', label: t('cmd.goProductivity'), icon: 'chart', words: ['doel', 'goal', 'karma'], run: () => navigate({ type: 'productivity' }) },
+    { id: 'productivity', label: t('cmd.goProductivity'), icon: 'chart', words: ['doel', 'goal', 'karma'], run: () => navigate(productivityRoute(shownRoute())) },
     { id: 'filters', label: t('cmd.goFilters'), icon: 'funnel', run: () => navigate({ type: 'filters' }) },
     { id: 'labels', label: t('cmd.goLabels'), icon: 'tag', run: () => navigate({ type: 'labels' }) },
     { id: 'project', label: t('cmd.addProject'), icon: 'plus', run: () => handlers.addProject() },
@@ -1608,7 +1619,8 @@ async function boot() {
     new ResizeObserver(() => $('side-pane').style.setProperty('--side-head-h', `${Math.round(sideHead.getBoundingClientRect().height)}px`)).observe(sideHead);
   }
   // De terugknop van de Android-app (MainActivity) vraagt eerst of de pagina zelf iets kan sluiten, in deze volgorde: het bovenste venster,
-  // Bladeren, de selectie, en een ander scherm dan het hoofdscherm (de startpagina). Pas als dat alles niet zo is, gaat de app naar de achtergrond.
+  // Bladeren, de selectie, terug naar waar je vandaan kwam (core/backRoute.js), en een ander scherm dan het hoofdscherm (de startpagina).
+  // Pas als dat alles niet zo is, gaat de app naar de achtergrond.
   window.tickoryBack = () => {
     const dialogs = document.querySelectorAll('dialog[open]');
     const top = dialogs[dialogs.length - 1];
@@ -1626,6 +1638,9 @@ async function boot() {
       return true;
     }
     if (!store.ready || !store.me) return false;
+    // een scherm dat weet waar je vandaan kwam (Productiviteit, Voltooid via de knop bovenaan een lijst): daarheen, zoals de knop Terug
+    const back = backOf(ui.route);
+    if (back) { navigate(back); return true; }
     const home = startRoute(generalOf(mySettings(store.view, store.userId)).start_page, inboxId()) ?? { type: 'today' };
     if (ui.route.type === home.type && (ui.route.id ?? null) === (home.id ?? null)) return false;
     navigate(home);
