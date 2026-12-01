@@ -10,6 +10,7 @@ import io.github.wnijhof.tickory.core.ReminderLogic
 import io.github.wnijhof.tickory.sync.Completer
 import io.github.wnijhof.tickory.sync.Session
 import io.github.wnijhof.tickory.sync.SyncScheduler
+import io.github.wnijhof.tickory.update.AppUpdater
 import io.github.wnijhof.tickory.widget.WidgetUpdater
 import java.util.concurrent.Executor
 import java.util.concurrent.Executors
@@ -90,6 +91,7 @@ class SystemEventsReceiver : BroadcastReceiver() {
             if (Session.isActive(app) && (action == Intent.ACTION_BOOT_COMPLETED || action == Intent.ACTION_MY_PACKAGE_REPLACED)) {
                 SyncScheduler.start(app)
             }
+            if (action == Intent.ACTION_MY_PACKAGE_REPLACED) AppUpdater.clearNotice(app) // bijgewerkt: de melding "Tickory bijwerken" weg
         } catch (e: RuntimeException) {
             Log.e("TickorySystem", "opnieuw plannen na $action mislukt", e)
         }

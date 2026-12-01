@@ -47,6 +47,9 @@ android {
         targetSdk = 37
         versionCode = appVersionCode
         versionName = appVersionName
+        // Zichzelf bijwerken naar de versie van de server (update/AppUpdater.kt). Uit te zetten met -Ptickory.selfUpdate=false,
+        // voor een catalogus die zelf de updates levert (F-Droid).
+        buildConfigField("boolean", "SELF_UPDATE", providers.gradleProperty("tickory.selfUpdate").orElse("true").get().toBoolean().toString())
     }
 
     androidResources {

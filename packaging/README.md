@@ -18,7 +18,8 @@ staat het in de uitleg.
 | `../fastlane/` | F-Droid en IzzyOnDroid | Leest de catalogus zelf uit de repo | Na nieuwe schermafbeeldingen: `node scripts/fastlane-shots.ts`; per release een `changelogs/<versiecode>.txt` (0.10.6 = 1006) |
 
 **IzzyOnDroid** (sneller dan F-Droid; neemt de APK van de GitHub-release): een aanvraag op https://codeberg.org/IzzyOnDroid/repodata/issues
-met het sjabloon *App Request*. De APK is 2,9 MB, zonder bibliotheken van derden buiten AndroidX en zonder eigen updater. Leg in de
+met het sjabloon *App Request*. De APK is 2,9 MB, zonder bibliotheken van derden buiten AndroidX. De app werkt zichzelf bij naar de versie van de eigen server
+(de APK komt van die server, alleen met dezelfde handtekening; uit te zetten met `-Ptickory.selfUpdate=false`). Leg in de
 aanvraag de rechten uit: locatie op de achtergrond alleen voor herinneringen op een plek (aan te zetten door de gebruiker), de
 microfoon alleen om in te spreken, exacte wekkers voor herinneringen.
 

@@ -399,4 +399,8 @@
     <string name="reschedule_done">Herpland naar %1$s</string>
     <string name="reschedule_done_none">Datum weggehaald</string>
     <string name="reschedule_failed">Herplannen lukte niet: geen verbinding met de server. Probeer het opnieuw, of open Vandaag in de app.</string>
+    <string name="channel_updates">Updates</string>
+    <string name="channel_updates_description">Als Tickory een tik nodig heeft om zichzelf bij te werken naar de versie van je server</string>
+    <string name="update_ready_title">Tickory bijwerken naar %1$s</string>
+    <string name="update_ready_text">Je server heeft een nieuwere versie. Tik om hem te installeren. Vraagt Android het, sta dan apps van deze bron toe: dan werkt Tickory zichzelf voortaan vanzelf bij.</string>
 </resources>

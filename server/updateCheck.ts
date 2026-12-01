@@ -6,6 +6,10 @@
 //
 // De beheerder ziet in de app dat de server bijgewerkt kan worden; in de Android-app ziet iedereen dat er een nieuwere app is, met
 // een link naar de release (de APK). Alleen adressen op github.com/WNijhof/tickory worden doorgegeven.
+//
+// De Android-app werkt zichzelf stil bij naar de versie van deze server. De APK van die versie haalt de server één keer bij de
+// GitHub-release en geeft hem uit het geheugen door (GET /api/v1/app/android, createApkSource); zo praat ook de telefoon niet met GitHub.
+// Met UPDATE_CHECK=0 doet de server dat niet, en werkt de app zichzelf niet bij.
 
 import { readFileSync } from 'node:fs';
 import { compareVersions } from '../shared/version.js';
@@ -98,3 +102,69 @@ export function createUpdateCheck(opts: { current?: string; fetch?: typeof fetch
 }
 
 export type UpdateCheck = ReturnType<typeof createUpdateCheck>;
+
+// ---------- de APK voor de Android-app ----------
+
+/** De APK van precies deze versie, zoals .github/workflows/android.yml hem aan de release hangt. */
+export const apkUrl = (version: string): string => `https://github.com/WNijhof/tickory/releases/download/v${version}/tickory-${version}.apk`;
+/** GitHub stuurt een download door naar zijn eigen opslag; alleen daar mag het antwoord vandaan komen. */
+const APK_HOSTS = /^(?:github\.com|[a-z0-9-]+\.githubusercontent\.com)$/;
+/** De APK is een paar MB; dit is de bovengrens. */
+export const MAX_APK_BYTES = 64 * 1024 * 1024;
+/** Lukte het niet (de APK staat nog niet bij de release: die wordt apart gebouwd), dan pas na zo lang opnieuw proberen. */
+export const APK_RETRY_MS = 15 * 60_000;
+
+/**
+ * De APK van de versie van deze server, opgehaald bij de eerste vraag en daarna uit het geheugen. Tegelijk vragen = één download.
+ *
+ * @param opts.fetch voor tests; standaard de gewone fetch
+ */
+export function createApkSource(opts: { version?: string; fetch?: typeof fetch; now?: () => number; log?: (line: string) => void } = {}) {
+  const version = opts.version ?? serverVersion();
+  const fetchFn = opts.fetch ?? globalThis.fetch;
+  const now = opts.now ?? Date.now;
+  const log = opts.log ?? ((line: string) => console.warn(line));
+  let apk: Buffer | null = null;
+  let failedAt = -Infinity;
+  let pending: Promise<Buffer | null> | null = null;
+
+  async function download(): Promise<Buffer | null> {
+    try {
+      const res = await fetchFn(apkUrl(version), { headers: { 'User-Agent': 'Tickory-update-check' }, redirect: 'follow', signal: AbortSignal.timeout(120_000) });
+      if (!res.ok) throw new Error(`GitHub antwoordde ${res.status}`);
+      const final = new URL(res.url || apkUrl(version));
+      if (final.protocol !== 'https:' || !APK_HOSTS.test(final.hostname)) throw new Error(`doorgestuurd naar een onbekend adres (${final.hostname})`);
+      if (Number(res.headers.get('content-length') ?? 0) > MAX_APK_BYTES) throw new Error('de APK is te groot');
+      const chunks: Buffer[] = [];
+      let size = 0;
+      for await (const chunk of (res.body ?? []) as AsyncIterable<Uint8Array>) {
+        size += chunk.byteLength;
+        if (size > MAX_APK_BYTES) throw new Error('de APK is te groot');
+        chunks.push(Buffer.from(chunk));
+      }
+      const buf = Buffer.concat(chunks);
+      // een APK is een zip: begint met PK 03 04 (geen HTML-pagina van een tussenliggende dienst)
+      if (buf.length < 1024 || buf.readUInt32LE(0) !== 0x04034b50) throw new Error('het antwoord is geen APK');
+      apk = buf;
+      return buf;
+    } catch (err) {
+      failedAt = now();
+      log(`de Android-app ${version} ophalen voor de telefoons lukte niet: ${(err as Error).message}`);
+      return null;
+    }
+  }
+
+  return {
+    version,
+    /** De APK, of null (nog niet bij de release, geen verbinding; dan pas een kwartier later opnieuw). */
+    async get(): Promise<Buffer | null> {
+      if (apk) return apk;
+      if (pending) return pending;
+      if (now() - failedAt < APK_RETRY_MS) return null;
+      pending = download().finally(() => { pending = null; });
+      return pending;
+    },
+  };
+}
+
+export type ApkSource = ReturnType<typeof createApkSource>;

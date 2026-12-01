@@ -7,7 +7,8 @@ description: Updating Tickory to a new version with docker compose pull, buildin
 
 <h2 id="seeing-a-new-version">Seeing that there is a new version</h2>
 <p>Twice a day the server checks on GitHub whether there is a newer Tickory. It sends nothing about your server or its users; the apps ask your own server, not GitHub. If there is a newer version, an administrator gets a notice once, and at the top of <x-ui k="settings.title"></x-ui> there is a line with an explanation and a link to what is new. In the <a href="android-app.html#updating">Android app</a> everyone sees this way that there is a newer app, with a link to the APK.</p>
-<p>Rather no connection with GitHub? Put <code>UPDATE_CHECK=0</code> in <code>.env</code>; then check the <a href="{{repo}}/releases">releases page</a> yourself.</p>
+<p>The <a href="android-app.html#updating">Android app</a> and the <a href="desktop-app.html">desktop app</a> update themselves silently to the version of your server once it is updated. The server fetches the APK for the phones once from the release on GitHub and passes it on itself.</p>
+<p>Rather no connection with GitHub? Put <code>UPDATE_CHECK=0</code> in <code>.env</code>; then check the <a href="{{repo}}/releases">releases page</a> yourself, and the Android app does not update itself.</p>
 
 <h2>Installing a new version</h2>
 <p>Make a <a href="backup.html">backup</a> first. Then, in the directory with <code>docker-compose.yml</code>:</p>
@@ -15,7 +16,7 @@ description: Updating Tickory to a new version with docker compose pull, buildin
 <p>Docker fetches the newest image and replaces the container. That takes a few seconds; during that time the apps on your devices carry on offline, and afterwards they sync by themselves.</p>
 <ul>
   <li>Check with <code>docker compose ps</code> that the container is <code>(healthy)</code> again.</li>
-  <li>The web app on your devices fetches the new version in the background. It is active after you have opened the app once more after that.</li>
+  <li>The web app on your devices fetches the new version in the background and switches to it as soon as you are not doing anything. The Android app and the desktop app then update themselves to the same version (the Android app within about half an hour).</li>
   <li>If something changes in <code>docker-compose.yml</code> or <code>.env.example</code> in the repository, get those changes with <code>git pull</code> and compare them with your own <code>.env</code>.</li>
 </ul>
 

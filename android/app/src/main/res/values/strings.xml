@@ -398,4 +398,8 @@
     <string name="reschedule_done">Rescheduled to %1$s</string>
     <string name="reschedule_done_none">Date removed</string>
     <string name="reschedule_failed">Could not reschedule: no connection with the server. Try again, or open Today in the app.</string>
+    <string name="channel_updates">Updates</string>
+    <string name="channel_updates_description">When Tickory needs a tap to update itself to the version of your server</string>
+    <string name="update_ready_title">Update Tickory to %1$s</string>
+    <string name="update_ready_text">Your server has a newer version. Tap to install it. If Android asks, allow apps from this source: then Tickory updates itself from now on.</string>
 </resources>

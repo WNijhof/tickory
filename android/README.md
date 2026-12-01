@@ -16,7 +16,8 @@ startscherm en vink je ze daar af; zie [Widgets](#widgets).
    `http://192.168.1.10:8787`) en log in.
 4. Sta **meldingen** toe als de app daarom vraagt.
 
-Bijwerken: installeer de nieuwe APK over de oude heen; je gegevens blijven staan. Dat kan alleen als beide met dezelfde
+Bijwerken gaat vanzelf: de app werkt zichzelf bij naar de versie van je server (zie [Zichzelf bijwerken](#zichzelf-bijwerken)).
+Met de hand kan ook: installeer de nieuwe APK over de oude heen; je gegevens blijven staan. Dat kan alleen als beide met dezelfde
 sleutel zijn ondertekend (zie [Ondertekenen](#ondertekenen)). Android 8 of nieuwer is nodig.
 
 ## Welke toestemmingen, en waarom
@@ -30,6 +31,7 @@ sleutel zijn ondertekend (zie [Ondertekenen](#ondertekenen)). Android 8 of nieuw
 | Apparaten in de buurt (alleen Android 17+, je wordt erom gevraagd) | Android 17 laat een app pas bij adressen op je thuisnetwerk na deze toestemming. De app vraagt hem alleen als je server thuis staat (`192.168.…`, `nas.local`), en gebruikt hem alleen om die server te bereiken. |
 | Locatie: nauwkeurig en "altijd toestaan" (de app vraagt er pas om als je zelf een herinnering op een plek maakt of de locatiecontrole aanzet, met uitleg vooraf) | Merken dat je ergens aankomt of weggaat, ook als de app dicht is. De positie blijft op het toestel; zie [Herinneringen op een plek](#herinneringen-op-een-plek). |
 | Netwerkstatus en wakker blijven | Voor het verversen op de achtergrond: alleen met verbinding, en het werk afmaken voordat het toestel weer slaapt. Komt mee met WorkManager. |
+| Apps installeren (`REQUEST_INSTALL_PACKAGES`) en bijwerken zonder vraag (`UPDATE_PACKAGES_WITHOUT_USER_ACTION`) | Zichzelf bijwerken naar de versie van je server; zie [Zichzelf bijwerken](#zichzelf-bijwerken). Alleen Tickory zelf, met dezelfde sleutel. Android vraagt de eerste keer "Apps van deze bron toestaan". |
 
 De widgets vragen **geen extra toestemming**: ze doen zelf geen netwerkverkeer; het afvinken en verversen loopt via dezelfde
 WorkManager-taak als de herinneringen. Het kleine venster "Taak toevoegen" ook niet: het toevoegen gaat via die taak, en alleen
@@ -89,6 +91,37 @@ Zonder emulator is dit alleen op een toestel te controleren. Zet de app op een t
 7. **Batterijbesparing.** Zet Tickory op *Optimaliseren* en herhaal 2; noteer wat het merk doet.
 8. **Afvinken en uitzetten.** Vink de taak af: geen melding meer. Zet de locatiecontrole uit: Instellingen › Apps › Tickory › Rechten laat het niet langer gebruikt zien; geen meldingen meer.
 9. **Batterij.** Laat een dag draaien met een herinnering op een plek; bekijk Instellingen › Batterij › Tickory.
+
+## Zichzelf bijwerken
+
+De app werkt zichzelf stil bij naar de versie van de server (`update/AppUpdater.kt`, de regels in `core/AppUpdate.kt`), zodat niemand
+op een oudere app blijft hangen die niet goed meer met de server samenwerkt. De web-app in de WebView werkt zichzelf al bij
+(`client/core/appUpdate.js`); dit gaat over de app eromheen (herinneringen, widgets, de kleine vensters).
+
+- **Wanneer.** Na elke verversing op de achtergrond (`SyncWorker`, gelukt of niet) vraagt de app hooguit eens per half uur
+  `GET /api/v1/version`. Is de versie van de server nieuwer dan de app, dan volgt een poging. De app volgt de server, niet de
+  nieuwste release op GitHub.
+- **Waar vandaan.** `GET /api/v1/app/android` op de eigen server, met het token, zonder omleidingen. De server haalt de APK van zijn
+  eigen versie één keer bij de GitHub-release en houdt hem in het geheugen (`server/updateCheck.ts`); de telefoon praat zo niet met
+  GitHub. Met `UPDATE_CHECK=0` op de server geeft die 404 en werkt de app zichzelf niet bij.
+- **Controle.** Alleen als het bestand Tickory is (`applicationId`), precies de versienaam en versiecode van de server heeft, nieuwer
+  is dan de app en **dezelfde handtekening** heeft (SHA-256 van de ondertekenaars). Een andere handtekening (een build van F-Droid,
+  een zelfgebouwde app) onthoudt de app per versie en probeert hij niet opnieuw.
+- **Installeren.** Met de `PackageInstaller` van Android (`MODE_FULL_INSTALL`, `setRequireUserAction(USER_ACTION_NOT_REQUIRED)` vanaf
+  Android 12), alleen als er geen scherm van de app in beeld is (`getMyMemoryState`: niet `VISIBLE` of `FOREGROUND`), want Android
+  stopt de app tijdens het bijwerken. Daarna zet `MY_PACKAGE_REPLACED` de alarmen, de locatiecontrole, de widgets en het verversen
+  weer klaar, zoals na elke update.
+- **Stil of met een tik.** Vanaf Android 12 stil voor een app die zichzelf bijwerkt met `UPDATE_PACKAGES_WITHOUT_USER_ACTION`. Wil
+  Android toch iets vragen (Android 8 tot en met 11, of de eerste keer "Apps van deze bron toestaan"), dan geeft de installatie
+  `STATUS_PENDING_USER_ACTION` en toont `update/InstallResultReceiver.kt` één melding (kanaal "Updates"); tikken opent het scherm
+  van Android. Een oude sessie die nog op een tik wachtte, ruimt de volgende poging op.
+- **Mislukt.** Geen APK (de release wordt apart gebouwd en kan na de server komen), geen verbinding of een melding zonder tik: steeds
+  langer wachten (een half uur, 2, 6, 24 uur), per versie opnieuw beginnen.
+- **Uitzetten bij het bouwen.** `-Ptickory.selfUpdate=false` (`BuildConfig.SELF_UPDATE`), voor een catalogus die zelf de updates levert
+  (F-Droid). Een debug-build werkt zichzelf nooit bij.
+
+Alleen op een toestel te controleren: of het echt stil gaat (Android 12 tot en met 17, per merk), de eerste vraag "Apps van deze
+bron toestaan", en dat herinneringen en widgets na het bijwerken meteen weer werken.
 
 ## Komen de meldingen niet?
 

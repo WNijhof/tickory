@@ -58,6 +58,7 @@ description: The Tickory Android app: your own server in an app, with reminders 
       <tr><td>Nearby devices (Android 17 and newer only; the app asks for it)</td><td class="wrap-ok">Android 17 only lets an app reach addresses on your home network after this permission. The app only asks for it if your server is at home (such as <code>192.168.…</code> or <code>nas.local</code>) and only uses it to reach that server.</td></tr>
       <tr><td>Location: precise, and ‘Allow all the time’ (only for reminders at a place; the app only asks when you yourself create such a reminder or turn the location check on, with an explanation first)</td><td class="wrap-ok">Noticing that you arrive at or leave a place, also when the app is closed. The position is compared with your places <strong>only on the device</strong> and never goes to the server or to anyone else. See <a href="places.html">Reminders at a place</a>.</td></tr>
       <tr><td>Network state and staying awake</td><td class="wrap-ok">For refreshing in the background: only with a connection, and finishing the work before the device sleeps again.</td></tr>
+      <tr><td>Installing apps and updating without asking (the first time Android asks ‘Allow from this source’)</td><td class="wrap-ok">The app updates itself to the version of your server; see <a href="#updating">Updating</a>. It only installs Tickory itself, signed with the same key.</td></tr>
     </tbody>
   </table>
 </div>
@@ -113,7 +114,14 @@ description: The Tickory Android app: your own server in an app, with reminders 
 </ul>
 
 <h2 id="updating">Updating</h2>
-<p>If there is a newer app on GitHub, the app shows it: a notice once, and at the top of <x-ui k="settings.title"></x-ui> a line with <x-ui k="update.download"></x-ui> (your server checks for you; the app itself does not talk to GitHub). Install the new APK over the old one; your data stays. Android only updates an app if the new APK is signed with the <strong>same key</strong> as the old one.</p>
+<p><strong>The app updates itself to the version of your server.</strong> Once your server is updated, the app notices within about half an hour, fetches the new APK from your own server (which gets it from the release on GitHub; the app itself does not talk to GitHub) and installs it at a moment you are not using the app. Your data, reminders and widgets stay. That way nobody gets stuck on an older app that no longer works well with the server.</p>
+<ul>
+  <li><strong>Android 12 and newer:</strong> this happens silently, without asking. The first time you get one notice <em>Update Tickory to …</em>: tap it and allow <em>Allow from this source</em>. From then on it happens by itself.</li>
+  <li><strong>Android 8 to 11:</strong> Android does not let an app update itself silently. You get one notice for every new version; tap it and choose <em>Install</em>.</li>
+  <li>The app only installs Tickory itself, exactly in the version of your server and signed with the <strong>same key</strong> as the app on your phone. An app from F-Droid or one you built yourself has a different key and therefore does not update itself.</li>
+  <li>If the server has <code>UPDATE_CHECK=0</code> (no connection with GitHub), it does not pass on the app and you update the app yourself.</li>
+</ul>
+<p>If GitHub has an even newer app than your server, the app shows that too: a notice once, and at the top of <x-ui k="settings.title"></x-ui> a line with <x-ui k="update.download"></x-ui>. You can always update yourself: install the new APK over the old one; your data stays. Android only updates an app if the new APK is signed with the <strong>same key</strong> as the old one.</p>
 <ul>
   <li>APKs from the releases page are signed with the maker's key and can succeed each other. That holds once the maker has set up that key in GitHub; without a key, GitHub builds a <em>debug APK</em>.</li>
   <li><strong>A debug APK cannot update an earlier version</strong> (every build has a different throwaway key): remove the old app first. The same goes for an APK you build yourself with <code>assembleDebug</code> on another computer.</li>

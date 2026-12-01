@@ -16,6 +16,15 @@
 
     <uses-permission android:name="android.permission.INTERNET" />
 
+    <!--
+      Zichzelf bijwerken naar de versie van je server (update/AppUpdater.kt): de APK komt van je eigen server en Android installeert
+      hem alleen als hij met dezelfde sleutel is ondertekend. REQUEST_INSTALL_PACKAGES om de PackageInstaller te mogen gebruiken
+      (Android vraagt de eerste keer "Apps van deze bron toestaan"); UPDATE_PACKAGES_WITHOUT_USER_ACTION om dat vanaf Android 12
+      zonder vraag te doen als de app zichzelf bijwerkt.
+    -->
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
+    <uses-permission android:name="android.permission.UPDATE_PACKAGES_WITHOUT_USER_ACTION" />
+
     <!-- Herinneringen als melding tonen. Op Android 13 en nieuwer vraagt de app hier eerst toestemming voor. -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
 
@@ -165,6 +174,10 @@
         <!-- Plaatsbepalingen van Android voor de locatiecontrole; alleen voor de app zelf. -->
         <receiver
             android:name=".geo.GeoReceiver"
+            android:exported="false" />
+        <!-- De uitkomst van het bijwerken (update/AppUpdater.kt); alleen Android stuurt hem, via de PendingIntent van de app. -->
+        <receiver
+            android:name=".update.InstallResultReceiver"
             android:exported="false" />
         <receiver
             android:name=".reminders.SystemEventsReceiver"

@@ -1,0 +1,2 @@
+- De app werkt zichzelf stil bij naar de versie van je server (Android 12 en nieuwer; oudere Android: één tik op een melding).
+- De update komt van je eigen server en wordt alleen geïnstalleerd als hij met dezelfde sleutel is ondertekend.

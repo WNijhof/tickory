@@ -1,0 +1,2 @@
+- The app updates itself silently to the version of your server (Android 12 and newer; older Android: one tap on a notification).
+- The update comes from your own server and is only installed if it is signed with the same key.

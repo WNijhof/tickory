@@ -3,7 +3,8 @@
 // globale sneltoets voor een los venster Taak toevoegen (Ctrl+Spatie) en een om Tickory te tonen (Win+Alt+S); een badge op de
 // taakbalk als er taken voor vandaag zijn; herinneringen als meldingen van Windows met Voltooien en Uitstellen (en ook de
 // herinneringen op notities, de meldingen bij samenwerken en het ochtendoverzicht en de avondreview); het hoofdmenu met
-// zoomen, zwevend op voorgrond en terug/verder; en updates via de GitHub-releases. Notities zitten in de web-app zelf.
+// zoomen, zwevend op voorgrond en terug/verder; en stille updates naar de versie van je server (de installer van de GitHub-release).
+// Notities zitten in de web-app zelf.
 //
 // Veiligheid: de pagina's van de server draaien zonder Node (contextIsolation, sandbox); ze zien alleen window.TickoryDesktop
 // (preload.cjs). Alleen de eigen server mag in het venster; andere adressen gaan naar de browser. Het sessietoken staat versleuteld
@@ -20,6 +21,7 @@ import { overviewText, planNoteReminders, planOverviews, planReminders, planSnoo
 import { activityText, decideInbox, inboxSnapshot } from './lib/inboxPlan.mjs';
 import { RESOURCES, mergeSync, needsFull } from './lib/syncCache.mjs';
 import { appMenu, trayMenu } from './lib/menuModel.mjs';
+import { feedUrl, installNow, resumeHidden, updateTarget } from './lib/appUpdate.mjs';
 import { langOf, translator } from './lib/i18n.mjs';
 import { infoToastXml, noteToastXml, openUrl, parseActionUrl, reminderToastXml } from './lib/toast.mjs';
 import { ACCENTS, BACKGROUND, appearanceOf, appearanceOrDefault, fromWeb, sameAppearance } from './lib/appearance.mjs';
@@ -595,7 +597,8 @@ function startLive() {
   live = null;
   if (!settings.server || !token) return;
   const base = settings.server;
-  live = listenForChanges({ getToken: () => (settings.server === base ? token : null), clientId: CLIENT_ID, onSyncNeeded: refreshSoon, onConnected: refreshSoon, baseUrl: base });
+  // (opnieuw) verbonden: misschien is de server net herstart na een update, dus ook kijken of er een nieuwere versie is
+  live = listenForChanges({ getToken: () => (settings.server === base ? token : null), clientId: CLIENT_ID, onSyncNeeded: refreshSoon, onConnected: () => { refreshSoon(); checkUpdates(false); }, baseUrl: base });
 }
 
 function schedule() {
@@ -754,27 +757,110 @@ function setSession(next) {
   refreshReminders();
 }
 
-// ---------- updates ----------
+// ---------- updates (zie lib/appUpdate.mjs) ----------
+
+/** Zo vaak kijkt de app hoe dan ook; daarnaast bij elke nieuwe verbinding met de server (die is net herstart: misschien bijgewerkt). */
+const UPDATE_EVERY_MS = 60 * 60 * 1000;
+/** Niet vaker dan dit (de verbinding kan een paar keer achter elkaar opnieuw opgaan). */
+const UPDATE_AT_MOST_MS = 60 * 1000;
+/** Mislukt het (de installer staat nog niet bij de release, geen verbinding), dan na zo lang opnieuw. */
+const UPDATE_RETRY_MS = 15 * 60 * 1000;
+const afterUpdateFile = () => join(dataDir(), 'after-update.json');
 
 let updater = null;
+let updateBusy = false;
+let updateCheckedAt = 0;
+let updateRetry = null;
+/** De versie die gedownload klaarstaat om te installeren. */
+let updateReady = null;
+let installTimer = null;
+
+/** De versie van de server (GET /api/v1/version, alleen met een aanmelding), of null. */
+async function serverStatus() {
+  if (!settings.server || !token) return null;
+  const used = token;
+  try {
+    const res = await fetch(`${settings.server}/api/v1/version`, { headers: { Authorization: `Bearer ${used}`, 'X-Client-Id': CLIENT_ID }, signal: AbortSignal.timeout(15_000) });
+    if (res.status === 401) { if (token === used) setSession(''); return null; }
+    return res.ok ? await res.json() : null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Heeft de server een nieuwere versie dan de app, dan die versie op de achtergrond downloaden en stil installeren zodra je de app niet
+ * gebruikt. `manual`: via Help › Controleren op updates; dan met berichten, en meteen installeren.
+ */
 async function checkUpdates(manual = false) {
-  if (!app.isPackaged) {
-    if (manual) dialog.showMessageBox({ title: t('updateTitle'), message: t('upToDate', { version: app.getVersion() }) });
+  const say = (message, type = 'info') => (manual ? dialog.showMessageBox({ type, title: t('updateTitle'), message }) : null);
+  if (!app.isPackaged || DEV_SHOT) return say(t('upToDate', { version: app.getVersion() }));
+  if (updateBusy) return manual ? say(t('updateBusy')) : null;
+  if (!manual && Date.now() - updateCheckedAt < UPDATE_AT_MOST_MS) return null;
+  updateBusy = true;
+  updateCheckedAt = Date.now();
+  clearTimeout(updateRetry);
+  try {
+    if (!token) return say(t('updateNeedsLogin'));
+    const status = await serverStatus();
+    if (!status) {
+      updateRetry = setTimeout(() => checkUpdates(false), UPDATE_RETRY_MS);
+      return say(t('updateError'), 'warning');
+    }
+    const target = updateTarget(status, app.getVersion());
+    if (!target) return say(t('upToDate', { version: app.getVersion() }));
+    if (updateReady !== target) {
+      updater ??= require('electron-updater').autoUpdater;
+      updater.autoDownload = false; // zelf downloaden: dan komt een fout hier terecht en niet als losse afwijzing
+      updater.autoInstallOnAppQuit = true; // sluit je Tickory zelf af voordat het zover is, dan installeert hij bij het afsluiten
+      updater.allowDowngrade = false;
+      updater.setFeedURL({ provider: 'generic', url: feedUrl(target) });
+      const result = await updater.checkForUpdates();
+      if (!result?.isUpdateAvailable) throw new Error(`geen installer voor ${target}`);
+      if (manual) say(t('updating', { version: target }));
+      await updater.downloadUpdate();
+      updateReady = target;
+    }
+    installWhenIdle(manual);
+    return null;
+  } catch {
+    // meestal: de server is al bijgewerkt maar de installer van die versie staat nog niet op GitHub (die wordt apart gebouwd)
+    updateRetry = setTimeout(() => checkUpdates(false), UPDATE_RETRY_MS);
+    return say(t('updateError'), 'warning');
+  } finally {
+    updateBusy = false;
+  }
+}
+
+/** Installeren als je de app niet gebruikt (lib/appUpdate.mjs); anders over een minuut opnieuw kijken. */
+function installWhenIdle(now = false) {
+  clearTimeout(installTimer);
+  if (!updateReady || !updater) return;
+  const windows = BrowserWindow.getAllWindows().filter((w) => !w.isDestroyed());
+  const focused = windows.some((w) => w.isFocused());
+  const visible = windows.some((w) => w.isVisible() && !w.isMinimized());
+  if (!now && !installNow({ focused, visible, idleSeconds: powerMonitor.getSystemIdleTime() })) {
+    installTimer = setTimeout(() => installWhenIdle(false), 60_000);
     return;
   }
+  // na de herstart weer zoals nu: stond het hoofdvenster niet in beeld, dan start Tickory verborgen in het systeemvak
   try {
-    updater ??= require('electron-updater').autoUpdater;
-    updater.autoDownload = true;
-    updater.removeAllListeners('update-downloaded');
-    updater.on('update-downloaded', async () => {
-      const { response } = await dialog.showMessageBox({ title: t('updateTitle'), message: t('updateReady'), buttons: [t('restart'), t('later')], defaultId: 0 });
-      if (response === 0) { quitting = true; updater.quitAndInstall(); }
-    });
-    const result = await updater.checkForUpdates();
-    if (manual && (!result?.updateInfo || result.updateInfo.version === app.getVersion())) dialog.showMessageBox({ title: t('updateTitle'), message: t('upToDate', { version: app.getVersion() }) });
-  } catch {
-    if (manual) dialog.showMessageBox({ type: 'warning', title: t('updateTitle'), message: t('updateError') });
-  }
+    writeFileSync(afterUpdateFile(), JSON.stringify({ hidden: !(main?.isVisible() && !main.isMinimized()), at: Date.now() }));
+  } catch { /* dan start hij gewoon zichtbaar */ }
+  quitting = true;
+  updater.quitAndInstall(true, true); // stil (geen vensters van de installer), en daarna Tickory weer starten
+}
+
+/** Bij het opstarten: kwam deze start van een stille update terwijl Tickory verborgen was? Het briefje gaat daarna weg. */
+function startsHiddenAfterUpdate() {
+  let text = null;
+  try {
+    if (existsSync(afterUpdateFile())) {
+      text = readFileSync(afterUpdateFile(), 'utf8');
+      rmSync(afterUpdateFile(), { force: true });
+    }
+  } catch { /* geen briefje */ }
+  return resumeHidden(text, Date.now());
 }
 
 async function clearData() {
@@ -950,13 +1036,15 @@ app.whenReady().then(async () => {
     registerShortcuts();
     applyLoginItem();
   }
+  const afterHiddenUpdate = startsHiddenAfterUpdate(); // na een stille update die begon terwijl Tickory verborgen was: weer verborgen
   token = await loadToken();
   // tijdens het wachten op het token kan een tweede start of een melding het hoofdvenster al hebben geopend
   if (!settings.server) openPages('setup');
-  else if (!main) createMain({ hidden: process.argv.includes('--hidden') });
+  else if (!main) createMain({ hidden: process.argv.includes('--hidden') || afterHiddenUpdate });
   const loaded = token ? refreshReminders() : Promise.resolve();
   startLive(); // een seintje van de server bij elke wijziging; de ronde van vijf minuten is de vangrails
   setInterval(() => refreshReminders(), SYNC_EVERY_MS);
+  setInterval(() => checkUpdates(false), UPDATE_EVERY_MS);
   powerMonitor.on('resume', () => {
     live?.restart(); // de verbinding van vóór de slaapstand is waarschijnlijk dood
     refreshReminders();
@@ -964,6 +1052,7 @@ app.whenReady().then(async () => {
   });
   const startUrl = urlFromArgs(process.argv);
   if (startUrl) loaded.then(() => handleAction(startUrl)); // eerst de gegevens (de uitstelduur, de naam van de taak)
+  // de eerste keer kijken gebeurt zodra de live-verbinding er is (onConnected); dit is voor als die er niet komt
   if (!DEV_SHOT) setTimeout(() => checkUpdates(false), 10_000);
   // de rooktest stopt altijd, ook als een schermafdruk mislukt (een venster zonder inhoud, zonder server)
   if (DEV_SHOT) smokeShots(DEV_SHOT).catch((e) => console.error('rooktest:', e)).finally(() => { quitting = true; app.quit(); });

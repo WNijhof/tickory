@@ -3,7 +3,7 @@
 Een Electron-schil om de web-app van je eigen Tickory-server, met wat je van een desktop-app voor taken verwacht: het systeemvak-menu, globale
 sneltoetsen (Windows: `Control+Space` voor Taak toevoegen, `Super+Alt+S` om de app te tonen), een los venster Taak toevoegen, de stip op de
 taakbalk (`setOverlayIcon`) als er taken voor vandaag zijn, meldingen met knoppen, het hoofdmenu (zoom, zwevend op voorgrond, terug/verder),
-"In systeemvak blijven draaien", opstarten met Windows, "Applicatiegegevens verwijderen" en updates via `electron-updater`. De desktop-app van
+"In systeemvak blijven draaien", opstarten met Windows, "Applicatiegegevens verwijderen" en stille updates naar de versie van je server (via `electron-updater`). De desktop-app van
 Todoist was het voorbeeld voor wat de app kan; de code, beelden en teksten zijn van Tickory zelf.
 
 ## Hoe het in elkaar zit
@@ -21,6 +21,7 @@ Todoist was het voorbeeld voor wat de app kan; de code, beelden en teksten zijn 
 | `lib/toast.mjs` | De melding van Windows (ToastGeneric met knoppen) en de adressen `tickory://open?task=|note=|notification=|view=…` en `tickory://complete|snooze?task=…` |
 | `lib/i18n.mjs` | De teksten van de app zelf, Nederlands en Engels |
 | `lib/appearance.mjs` | Het thema (zoals het apparaat, licht, donker) en de accentkleur, met de lijst uit `client/core/theme.js` |
+| `lib/appUpdate.mjs` | Stil bijwerken: naar welke versie (die van de server), de feed van die release, en wanneer de app mag herstarten |
 | `pages/` | De eigen schermen: het serveradres kiezen en de instellingen |
 
 In de web-client: `client/core/desktop.js` (de brug) en `installDesktopQuickAdd` in `client/ui/app.js` (het losse venster Taak toevoegen,
@@ -58,6 +59,15 @@ was. Twee routes:
 
 Een installatie zonder handtekening werkt zichzelf gewoon bij naar een ondertekende versie. De ondertekening is nog niet met een
 echt certificaat getest.
+
+**Bijwerken.** De app volgt de versie van je server, zodat niemand op een oudere app blijft hangen. Bij elke (nieuwe) verbinding met
+de server (die is na een update net herstart), elk uur en via Help › Controleren op updates vraagt de app `GET /api/v1/version`. Is de
+server nieuwer, dan haalt `electron-updater` de installer van precies die versie van de GitHub-release (provider `generic`, feed
+`…/releases/download/v<versie>`) op de achtergrond, en installeert stil (NSIS met `/S`) zodra je de app niet gebruikt: niet zolang een
+venster van Tickory de focus heeft, met een venster in beeld pas na vijf minuten zonder muis of toetsenbord, met alleen het systeemvak
+na een halve minuut. Daarna start Tickory vanzelf weer, verborgen als hij dat was (`after-update.json`). Staat de installer nog niet bij
+de release (die wordt apart gebouwd), dan een kwartier later opnieuw. De web-app in het venster werkt zichzelf al bij
+(`client/core/appUpdate.js`).
 
 **Veiligheid.** De pagina's van de server draaien met `contextIsolation` en `sandbox`, zonder Node. Andere adressen dan je server openen in
 de browser. De brug neemt alleen het token, een getal en vaste waarden aan; de app stuurt de web-app alleen een fragment (`#view=…`, `#task=…`).

@@ -20,15 +20,25 @@ import io.github.wnijhof.tickory.widget.ProductivityWidgetProvider
 import io.github.wnijhof.tickory.widget.WidgetUpdater
 import io.github.wnijhof.tickory.reminders.Notifications
 import io.github.wnijhof.tickory.reminders.ReminderEngine
+import io.github.wnijhof.tickory.update.AppUpdater
 
 /**
  * Eén verversing: eerst wat er nog aan "Voltooien" wacht alsnog versturen (uit een melding en uit een widget) en de taken uit
  * het kleine venster "Taak toevoegen", dan de taken, projecten en herinneringen ophalen, de alarmen bijwerken en de widgets
  * opnieuw tekenen. Lukt het ophalen niet,
  * dan blijft het bestaande plan en de bestaande inhoud van de widgets staan.
+ *
+ * Daarna, gelukt of niet, kijken of de server een nieuwere versie heeft dan de app (AppUpdater): dan werkt de app zichzelf stil bij.
+ * Juist een app die niet meer goed met de server praat, moet dat kunnen.
  */
 class SyncWorker(context: Context, params: WorkerParameters) : Worker(context, params) {
     override fun doWork(): Result {
+        val result = sync()
+        AppUpdater.maybeUpdate(applicationContext) // hooguit eens per half uur; gooit nooit
+        return result
+    }
+
+    private fun sync(): Result {
         val app = applicationContext
         val prefs = Prefs(app)
         val origin = prefs.serverOrigin

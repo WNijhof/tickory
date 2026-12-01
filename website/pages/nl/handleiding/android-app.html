@@ -58,6 +58,7 @@ description: De Android-app van Tickory: je eigen server in een app, met herinne
       <tr><td>Apparaten in de buurt (alleen Android 17 en nieuwer; de app vraagt erom)</td><td class="wrap-ok">Android 17 laat een app alleen bij adressen op je thuisnetwerk komen na deze toestemming. De app vraagt hem alleen als je server thuis staat (zoals <code>192.168.…</code> of <code>nas.local</code>) en gebruikt hem alleen om die server te bereiken.</td></tr>
       <tr><td>Locatie: nauwkeurig, en ‘Altijd toestaan’ (alleen voor herinneringen op een plek; de app vraagt er pas om als je zelf zo'n herinnering maakt of de locatiecontrole aanzet, met uitleg vooraf)</td><td class="wrap-ok">Merken dat je ergens aankomt of weggaat, ook als de app dicht is. De positie wordt <strong>alleen op het toestel</strong> met je plaatsen vergeleken en gaat nooit naar de server of naar iemand anders. Zie <a href="plaatsen.html">Herinneringen op een plek</a>.</td></tr>
       <tr><td>Netwerkstatus en wakker blijven</td><td class="wrap-ok">Voor het verversen op de achtergrond: alleen met verbinding, en het werk afmaken voordat het toestel weer slaapt.</td></tr>
+      <tr><td>Apps installeren en bijwerken zonder vraag (Android vraagt de eerste keer ‘Apps van deze bron toestaan’)</td><td class="wrap-ok">De app werkt zichzelf bij naar de versie van je server; zie <a href="#bijwerken">Bijwerken</a>. Hij installeert alleen Tickory zelf, met dezelfde sleutel ondertekend.</td></tr>
     </tbody>
   </table>
 </div>
@@ -113,7 +114,14 @@ description: De Android-app van Tickory: je eigen server in een app, met herinne
 </ul>
 
 <h2 id="bijwerken">Bijwerken</h2>
-<p>Staat er een nieuwere app op GitHub, dan zie je dat in de app: één keer een melding, en bovenaan <x-ui k="settings.title"></x-ui> een regel met <x-ui k="update.download"></x-ui> (je server kijkt voor je; de app zelf praat niet met GitHub). Installeer de nieuwe APK over de oude heen; je gegevens blijven staan. Android werkt een app alleen bij als de nieuwe APK met <strong>dezelfde sleutel</strong> is ondertekend als de oude.</p>
+<p><strong>De app werkt zichzelf bij naar de versie van je server.</strong> Is je server bijgewerkt, dan merkt de app dat binnen ongeveer een half uur, haalt de nieuwe APK bij je eigen server (die haalt hem bij de release op GitHub; de app zelf praat niet met GitHub) en installeert hem op een moment dat je de app niet gebruikt. Je gegevens, herinneringen en widgets blijven staan. Zo blijft niemand hangen op een oudere app die niet goed meer met de server samenwerkt.</p>
+<ul>
+  <li><strong>Android 12 en nieuwer:</strong> dat gaat stil, zonder vraag. De eerste keer krijg je één melding <em>Tickory bijwerken naar …</em>: tik erop en sta <em>Apps van deze bron toestaan</em> toe. Daarna gaat het voortaan vanzelf.</li>
+  <li><strong>Android 8 tot en met 11:</strong> Android laat een app zich niet stil bijwerken. Je krijgt bij elke nieuwe versie één melding; tik erop en kies <em>Installeren</em>.</li>
+  <li>De app installeert alleen Tickory zelf, precies in de versie van je server en met <strong>dezelfde sleutel</strong> ondertekend als de app op je telefoon. Een app van F-Droid of een die je zelf hebt gebouwd, heeft een andere sleutel en werkt zichzelf daarom niet bij.</li>
+  <li>Staat op de server <code>UPDATE_CHECK=0</code> (geen verbinding met GitHub), dan geeft hij de app niet door en werk je de app zelf bij.</li>
+</ul>
+<p>Staat er een nog nieuwere app op GitHub dan je server heeft, dan zie je dat ook in de app: één keer een melding, en bovenaan <x-ui k="settings.title"></x-ui> een regel met <x-ui k="update.download"></x-ui>. Zelf bijwerken kan altijd: installeer de nieuwe APK over de oude heen; je gegevens blijven staan. Android werkt een app alleen bij als de nieuwe APK met <strong>dezelfde sleutel</strong> is ondertekend als de oude.</p>
 <ul>
   <li>APK's van de releasepagina zijn getekend met de sleutel van de maker en kunnen elkaar opvolgen. Dat geldt zodra de maker die sleutel in GitHub heeft ingesteld; zonder sleutel bouwt GitHub een <em>debug-APK</em>.</li>
   <li><strong>Een debug-APK kan geen eerdere versie bijwerken</strong> (elke bouw heeft een andere wegwerpsleutel): verwijder dan eerst de oude app. Dat geldt ook voor een APK die je zelf bouwt met <code>assembleDebug</code> op een andere computer.</li>

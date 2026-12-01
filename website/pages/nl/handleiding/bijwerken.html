@@ -7,7 +7,8 @@ description: Tickory bijwerken naar een nieuwe versie met docker compose pull, z
 
 <h2 id="nieuwe-versie-zien">Zien dat er een nieuwe versie is</h2>
 <p>De server kijkt twee keer per dag op GitHub of er een nieuwere Tickory is. Hij stuurt daarbij niets over je server of de gebruikers mee; de apps vragen het aan je eigen server, niet aan GitHub. Is er een nieuwere versie, dan krijgt een beheerder één keer een melding, en staat bovenaan <x-ui k="settings.title"></x-ui> een regel met uitleg en een link naar wat er nieuw is. In de <a href="android-app.html#bijwerken">Android-app</a> ziet iedereen zo dat er een nieuwere app is, met een link naar de APK.</p>
-<p>Liever geen verbinding met GitHub? Zet <code>UPDATE_CHECK=0</code> in <code>.env</code>; dan kijk je zelf op de <a href="{{repo}}/releases">releasepagina</a>.</p>
+<p>De <a href="android-app.html#bijwerken">Android-app</a> en de <a href="desktop-app.html">desktop-app</a> werken zichzelf stil bij naar de versie van je server zodra die is bijgewerkt. De APK voor de telefoons haalt de server één keer bij de release op GitHub en geeft hem zelf door.</p>
+<p>Liever geen verbinding met GitHub? Zet <code>UPDATE_CHECK=0</code> in <code>.env</code>; dan kijk je zelf op de <a href="{{repo}}/releases">releasepagina</a>, en werkt de Android-app zichzelf niet bij.</p>
 
 <h2>Een nieuwe versie installeren</h2>
 <p>Maak eerst een <a href="back-up.html">back-up</a>. Daarna, in de map met <code>docker-compose.yml</code>:</p>
@@ -15,7 +16,7 @@ description: Tickory bijwerken naar een nieuwe versie met docker compose pull, z
 <p>Docker haalt de nieuwste image op en vervangt de container. Dat duurt enkele seconden; in die tijd werken de apps op je apparaten offline door en daarna werken ze zichzelf bij.</p>
 <ul>
   <li>Controleer met <code>docker compose ps</code> dat de container weer <code>(healthy)</code> is.</li>
-  <li>De web-app op je apparaten haalt de nieuwe versie op de achtergrond op. Die is actief nadat je de app daarna nog een keer hebt geopend.</li>
+  <li>De web-app op je apparaten haalt de nieuwe versie op de achtergrond op en gaat erop over zodra je niets aan het doen bent. De Android-app en de desktop-app werken zichzelf daarna bij naar dezelfde versie (de Android-app binnen ongeveer een half uur).</li>
   <li>Verandert er iets aan <code>docker-compose.yml</code> of <code>.env.example</code> in de repo, haal die wijzigingen dan op met <code>git pull</code> en vergelijk ze met je eigen <code>.env</code>.</li>
 </ul>
 

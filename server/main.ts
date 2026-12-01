@@ -26,6 +26,7 @@
 //   GET  /api/v1/projects/{id}/invites    (eigenaar) uitnodigingslinks; POST {role, days} -> {…, token}; DELETE …/invites/{inviteId} (invites.ts)
 //   GET  /api/v1/invites/{token}          wat de link is; POST /api/v1/invites/{token}/accept: lid worden
 //   GET  /api/v1/version                  -> {version, latest, update_available, checked_at, enabled}: een nieuwere release op GitHub (updateCheck.ts)
+//   GET  /api/v1/app/android              de APK van de versie van deze server, voor het stille bijwerken van de Android-app (updateCheck.ts)
 //   GET  /api/v1/admin/backup             (beheerder) -> {download, auto}: downloaden en de automatische back-ups (autoBackup.ts)
 //   POST /api/v1/admin/backup             (beheerder) {password, code?} -> {ticket}; GET /api/v1/admin/backup/download?ticket=… het archief
 //   GET  /api/v1/push/key                 de publieke sleutel om meldingen in de browser aan te zetten
@@ -64,8 +65,8 @@ import { cleanCode, cleanRecoveryCode, createSecretBox, matchStep, newRecoveryCo
 import { createBackupArchive, removeStaleTemp } from './backupArchive.ts';
 import { autoBackupConfig, createAutoBackup } from './autoBackup.ts';
 import { acceptInvite, createInvite, InviteError, listInvites, previewInvite, revokeInvite } from './invites.ts';
-import { createUpdateCheck, serverVersion, updateCheckEnabled } from './updateCheck.ts';
-import type { UpdateCheck } from './updateCheck.ts';
+import { createApkSource, createUpdateCheck, serverVersion, updateCheckEnabled } from './updateCheck.ts';
+import type { ApkSource, UpdateCheck } from './updateCheck.ts';
 import type { AutoBackup } from './autoBackup.ts';
 import { createOidcClient, oidcConfigFrom } from './oidc.ts';
 import type { OidcClient } from './oidc.ts';
@@ -150,6 +151,8 @@ export interface AppOptions {
   updateCheck?: UpdateCheck | null;
   /** Hoe vaak; 0 = niet vanzelf. Standaard twee keer per dag (de eerste keer kort na het starten). */
   updateCheckMs?: number;
+  /** De APK van deze versie voor de Android-app (GET /api/v1/app/android, updateCheck.ts). Zonder: de app werkt zichzelf niet bij. */
+  apkSource?: ApkSource | null;
   /** Voor tests: de klok (milliseconden) voor sessies, codes en downloadbewijzen. */
   clock?: () => number;
   /** Waar logregels van beheer en beveiliging heen gaan (standaard de console). Er komen nooit geheimen, codes of tokens in. */
@@ -302,6 +305,7 @@ export function createApp(opts: AppOptions): App {
   updateTimer?.unref();
   const updateFirst = updateCheck && updateMs > 0 ? setTimeout(() => { updateCheck.check().catch(() => {}); }, Math.min(updateMs, 30_000)) : null;
   updateFirst?.unref();
+  const apkSource = opts.apkSource ?? null;
   /** De tweede inlogstap, per (gehasht) tussentoken. Alleen in het geheugen: een herstart betekent opnieuw het wachtwoord intypen. */
   const challenges = new Map<string, { userId: string; device: string; kind: DeviceKind; remember: boolean; expires: number; attempts: number }>();
   /** Downloadbewijzen voor een back-up, per (gehasht) bewijs. */
@@ -840,7 +844,7 @@ export function createApp(opts: AppOptions): App {
       const isAttachments = attachments !== null && (path === '/api/v1/attachments' || path.startsWith('/api/v1/attachments/'));
       const known = isAttachments || path === '/api/v1/sync' || path === '/api/v1/events' || path.startsWith('/api/v1/auth/') || path.startsWith('/api/v1/admin/users')
         || path === '/api/v1/admin/backup' || (push !== null && path.startsWith('/api/v1/push/')) || path.startsWith('/api/v1/projects/') || path.startsWith('/api/v1/notes/') || path === '/api/v1/stats' || path === '/api/v1/completed/recurring'
-        || path === '/api/v1/quick-add' || path.startsWith('/api/v1/invites/') || path === '/api/v1/version';
+        || path === '/api/v1/quick-add' || path.startsWith('/api/v1/invites/') || path === '/api/v1/version' || path === '/api/v1/app/android';
       if (!known) return send(res, 404, { error_code: 'NOT_FOUND', error: 'onbekend pad' });
       const caller = authenticate(req);
       if (!caller) return send(res, 401, { error_code: 'UNAUTHORIZED', error: 'ongeldige of ontbrekende aanmelding' });
@@ -969,6 +973,27 @@ export function createApp(opts: AppOptions): App {
       if (path === '/api/v1/version') {
         if (req.method !== 'GET') return send(res, 405, { error_code: 'METHOD_NOT_ALLOWED', error: 'gebruik GET' });
         return send(res, 200, updateCheck ? updateCheck.status() : { version: serverVersion(), latest: null, update_available: false, checked_at: null, enabled: false });
+      }
+
+      // De APK van de versie van deze server: de Android-app werkt zichzelf hiermee stil bij als hij ouder is dan de server. De server
+      // haalt hem één keer bij de GitHub-release; zo praat de telefoon niet met GitHub. Android installeert hem alleen als hij met
+      // dezelfde sleutel is ondertekend als de app op de telefoon.
+      if (path === '/api/v1/app/android') {
+        if (req.method !== 'GET') return send(res, 405, { error_code: 'METHOD_NOT_ALLOWED', error: 'gebruik GET' });
+        if (!apkSource) return send(res, 404, { error_code: 'NOT_FOUND', error: 'deze server geeft de app niet door (UPDATE_CHECK=0)' });
+        const apk = await apkSource.get();
+        if (!apk) return send(res, 503, { error_code: 'UNAVAILABLE', error: 'de app van deze versie is (nog) niet op te halen' }, { 'Retry-After': '900' });
+        res.writeHead(200, {
+          'Content-Type': 'application/vnd.android.package-archive',
+          'Content-Length': apk.length,
+          'Content-Disposition': `attachment; filename="tickory-${apkSource.version}.apk"`,
+          'X-Tickory-Version': apkSource.version,
+          'Cache-Control': 'no-store',
+          'X-Content-Type-Options': 'nosniff',
+          ...cors,
+        });
+        res.end(apk);
+        return;
       }
 
       // Uitnodigen via een link (invites.ts): de eigenaar beheert de links van een project; wie een link heeft, bekijkt en neemt hem aan.
@@ -1421,10 +1446,12 @@ if (import.meta.main) {
     }
     // Kijken of er een nieuwere release op GitHub staat (UPDATE_CHECK=0 zet het uit; zie updateCheck.ts)
     const updateCheck = updateCheckEnabled(process.env) ? createUpdateCheck() : null;
-    if (!updateCheck) console.log('Kijken naar nieuwe versies staat uit (UPDATE_CHECK=0).');
+    if (!updateCheck) console.log('Kijken naar nieuwe versies staat uit (UPDATE_CHECK=0); de Android-app werkt zichzelf dan niet bij.');
+    // de APK van deze versie voor het stille bijwerken van de Android-app (ook van GitHub, dus ook alleen als UPDATE_CHECK aan staat)
+    const apkSource = updateCheck ? createApkSource() : null;
     const app = createApp({
       db, push, attachments, corsOrigin: process.env.CORS_ORIGIN || undefined, trustProxy: trustProxyFrom(process.env.TRUST_PROXY),
-      sessionPolicy: sessionPolicyFrom(process.env), secretKey, oidc, autoBackup, updateCheck,
+      sessionPolicy: sessionPolicyFrom(process.env), secretKey, oidc, autoBackup, updateCheck, apkSource,
       // de tijdelijke kopie voor een back-up staat naast de database: in Docker is /tmp een (kleine) geheugenschijf
       backup: { tmpDir: dataDir, attachmentsDir: attachments.dir },
     });

@@ -161,6 +161,14 @@ class ApiClient(
         return FetchResult.Ok(snapshot, WidgetParser.parse(response.body), InboxParser.parse(response.body))
     }
 
+    /** De versie van de server (GET /api/v1/version), of null (geen verbinding, niet aangemeld, een heel oude server). */
+    fun serverVersion(token: String): String? = try {
+        val response = request("GET", "/api/v1/version", token, null)
+        if (response.status == 200) AppUpdate.serverVersion(response.body) else null
+    } catch (e: Exception) {
+        null
+    }
+
     /**
      * De gegevens voor de widget Productiviteit: afgevinkt per dag (`GET /stats`) en je doelen (de instellingen). Een extra verzoek
      * naast [fetchSnapshot], alleen als zo'n widget er is. Mislukt er iets (oudere server zonder stats, geen verbinding), dan null:
