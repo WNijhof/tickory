@@ -95,6 +95,7 @@ test('herinneringen plannen: eigen, open taken, binnen een dag, in de tijdzone v
   assert.deepEqual(plan.map((r) => [r.id, r.moment]), [['herinnering-01', '2026-11-20T13:30']]);
   assert.equal(plan[0].at, Date.parse('2026-11-20T12:30:00Z'));
   assert.equal(plan[0].title, 'Tandarts bellen');
+  assert.equal(plan[0].due, '2026-11-20T14:00', 'de datum van de taak, voor if_due bij Voltooien');
   assert.deepEqual(planReminders(sync(), now, ['herinnering-01|2026-11-20T13:30']), [], 'al getoond');
   // net gemist (de pc sliep): nog tonen binnen een kwartier, daarna niet meer
   assert.equal(planReminders(sync(), Date.parse('2026-11-20T12:40:00Z')).length, 1);
@@ -147,6 +148,12 @@ test('meldingen van Windows: knoppen via tickory://, en het adres terug alleen m
   assert.doesNotMatch(reminderToastXml({ title: 'x', time: '', taskId: 'taak-0001-aaaa', t, canComplete: false }), /Voltooien/);
   const url = actionUrl('complete', { taskId: 'taak-0001-aaaa', reminderId: 'herinnering-01', moment: '2026-11-20T13:30' });
   assert.deepEqual(parseActionUrl(url), { action: 'complete', taskId: 'taak-0001-aaaa', reminderId: 'herinnering-01', moment: '2026-11-20T13:30' });
+  // de datum van de taak toen de melding verscheen gaat mee (Voltooien stuurt hem als if_due); een rare waarde valt weg
+  const withDue = reminderToastXml({ title: 'x', time: '13:30', taskId: 'taak-0001-aaaa', reminderId: 'herinnering-01', moment: '2026-11-20T13:30', due: '2026-11-20T14:00', t });
+  const completeUrl = withDue.match(/arguments="([^"]+)"/)[1].replace(/&amp;/g, '&');
+  assert.deepEqual(parseActionUrl(completeUrl), { action: 'complete', taskId: 'taak-0001-aaaa', reminderId: 'herinnering-01', moment: '2026-11-20T13:30', due: '2026-11-20T14:00' });
+  assert.equal(parseActionUrl(actionUrl('complete', { taskId: 'taak-0001-aaaa', due: '2026-11-20' })).due, '2026-11-20');
+  assert.equal(parseActionUrl('tickory://complete?task=taak-0001-aaaa&due=morgen').due, undefined);
   assert.deepEqual(parseActionUrl('tickory://quick-add'), { action: 'quick-add' });
   for (const bad of ['tickory://delete?task=taak-0001-aaaa', 'tickory://open?task=../../x', 'https://open?task=taak-0001-aaaa', 'tickory://open', 'rommel']) assert.equal(parseActionUrl(bad), null, bad);
 });
@@ -184,6 +191,12 @@ test('uitstellen: alleen op deze pc, één keer, en niet meer voor een taak die 
   const plan = planSnoozes(sync(), st.snoozes, now);
   assert.deepEqual(plan.map((p) => [p.key, p.taskId, p.title, p.moment]), [['snooze|snooze-2', 'taak-0001-aaaa', 'Tandarts bellen', '2026-11-20T14:00']], 'de afgevinkte taak niet');
   assert.equal(plan[0].id, 'herinnering-01');
+  assert.equal(plan[0].due, '2026-11-20T14:00', 'een uitstel zonder eigen datum: die van de taak nu');
+  // uitgesteld met de datum van toen: die blijft, ook als de taak intussen is doorgeschoven
+  const kept = addSnooze(st, { id: 'snooze-4', taskId: 'taak-0001-aaaa', reminderId: 'herinnering-01', at: now + 30 * 60_000, due: '2026-11-19T14:00' });
+  assert.deepEqual(settingsOf(JSON.parse(JSON.stringify(kept))).snoozes, kept.snoozes, 'met de datum bewaard');
+  assert.equal(planSnoozes(sync(), kept.snoozes, now).find((p) => p.snoozeId === 'snooze-4').due, '2026-11-19T14:00');
+  assert.equal(settingsOf({ snoozes: [{ id: 'snooze-5', taskId: 'taak-0001-aaaa', reminderId: null, at: now, due: 'gisteren' }] }).snoozes.length, 0, 'een rare datum: weg');
   assert.equal(planSnoozes(sync(), st.snoozes, now + 2 * 60 * 60_000).length, 0, 'lang voorbij (de pc stond uit): vervalt');
   assert.deepEqual(removeSnooze(st, 'snooze-2').snoozes.map((x) => x.id), ['snooze-3']);
 });

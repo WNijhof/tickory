@@ -43,7 +43,8 @@ object Completer {
 
         val client = if (quick) ApiClient(origin, 4_000, 5_000, Session.userAgent) else ApiClient(origin, 10_000, 20_000, Session.userAgent)
         val uuid = Ids.completeUuid(reminder.reminderId, reminder.taskId, reminder.triggerAtMs)
-        return when (val result = client.completeTask(token, reminder.taskId, uuid)) {
+        // met de datum van de taak toen de melding verscheen: een oude melding vinkt niet de volgende keer af
+        return when (val result = client.completeTask(token, reminder.taskId, uuid, ifDue = reminder.taskDue)) {
             is CompleteResult.Done -> {
                 ReminderEngine.onTaskCompleted(app, reminder.taskId)
                 Outcome.DONE

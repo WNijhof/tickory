@@ -295,8 +295,9 @@ class SessionAndSyncTest {
 
             val sent = server.requests.first { it.body.contains("task_complete") }
             assertEquals("Bearer $token", sent.headers["authorization"])
+            // met de datum van de taak toen de melding verscheen: een oude melding vinkt niet de volgende keer af
             assertEquals(
-                listOf(mapOf("type" to "task_complete", "uuid" to uuid, "args" to mapOf("id" to "task-0001"))),
+                listOf(mapOf("type" to "task_complete", "uuid" to uuid, "args" to mapOf("id" to "task-0001", "if_due" to "2030-06-14T14:00"))),
                 Json.parseObject(sent.body)!!["commands"],
             )
             assertNull("de melding is weg", notifications.getNotification("rem-00001", 1))

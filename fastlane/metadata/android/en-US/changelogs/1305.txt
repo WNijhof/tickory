@@ -1,0 +1,2 @@
+- Complete in an old reminder no longer also ticks off the next occurrence of a recurring task.
+- Changing only the title of a note no longer puts back older text from another device.

@@ -103,14 +103,19 @@ export function openNoteEditor({ store, actions, noteId, created = false, api = 
         h('span', { class: 'note-save-text' }, saving ? t('note.saving') : offline ? t('note.waiting') : t('note.saved')));
       status.title = offline ? t('note.waitingHint') : '';
     };
+    // Wat er in de editor stond na het laden, na tekst van buiten of na de laatste keer bewaren. Alleen wat je sindsdien hier hebt
+    // veranderd, gaat naar de server: wijzig je alleen de titel terwijl een ander apparaat de tekst opslaat (die tekst wacht dan nog
+    // even, zie takeOutside), dan zet bewaren die tekst niet terug naar wat hier nog in beeld stond. En omgekeerd.
+    let base = { title: title.value, content: editor.getMarkdown() };
     const flush = () => {
       if (timer) { clearTimeout(timer); timer = null; }
       const now = note();
       if (!now || readOnly()) { saving = false; drawStatus(); return; }
       const changes = {};
       const md = editor.getMarkdown();
-      if (title.value !== (now.title ?? '')) changes.title = title.value;
-      if (md !== (now.content ?? '')) changes.content = md;
+      if (title.value !== base.title && title.value !== (now.title ?? '')) changes.title = title.value;
+      if (md !== base.content && md !== (now.content ?? '')) changes.content = md;
+      base = { title: title.value, content: md };
       saving = false;
       if (Object.keys(changes).length > 0) actions.updateNote(noteId, changes);
       drawStatus();
@@ -409,6 +414,7 @@ export function openNoteEditor({ store, actions, noteId, created = false, api = 
       }
       if ((n.content ?? '') !== editor.getMarkdown()) editor.setMarkdown(n.content ?? '');
       if ((n.title ?? '') !== title.value) { title.value = n.title ?? ''; grow(); }
+      base = { title: title.value, content: editor.getMarkdown() };
     };
     const unsubscribe = store.subscribe(() => {
       const n = note();

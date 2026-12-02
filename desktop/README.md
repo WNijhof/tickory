@@ -34,7 +34,8 @@ daarna alleen wat er veranderde (`lib/syncCache.mjs`). Hij luistert naar het sei
 komende 26 uur als timers: bij taken, op notities, en het ochtendoverzicht en de avondreview. Een getoonde herinnering wordt onthouden
 (niet dubbel). Nieuwe meldingen bij samenwerken komen in beeld zoals in de Android-app (`lib/inboxPlan.mjs`). De knoppen van een melding
 gaan via het protocol `tickory://`, zodat ze ook werken als de melding uit het Actiecentrum komt; Voltooien stuurt `task_complete` met een
-eigen uuid, Uitstellen plant de herinnering opnieuw op deze pc (zo lang als in Instellingen › Herinneringen gekozen). In de web-app staat
+eigen uuid en `if_due` (de datum van de taak toen de melding verscheen, in het adres als `due=`; ook na uitstellen bewaard), zodat een
+oude melding van een terugkerende taak die intussen al is afgevinkt niet ook de volgende keer afvinkt, Uitstellen plant de herinnering opnieuw op deze pc (zo lang als in Instellingen › Herinneringen gekozen). In de web-app staat
 onder Instellingen › Herinneringen een testmelding (`desktop:test-notification`) en een knop naar de meldingen van Windows.
 
 Rooktest van de meldingen (buiten beeld, meldingen naar `notifications.json`): `TICKORY_DESKTOP_NOTIFY=1` opent Instellingen ›

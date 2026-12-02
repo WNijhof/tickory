@@ -66,6 +66,27 @@ test('een ongeldige completed_on wordt geweigerd', () => {
   assert.equal(task(db, 'fromdone-aaaa1').due.date, '2026-11-10T09:30', 'niets is veranderd');
 });
 
+test('"elke!" vroeg afgevinkt: de datum blijft gelijk, en if_count zorgt dat dezelfde beurt van twee apparaten één keer telt', () => {
+  const db = setup({ freq: 'daily', fromCompletion: true }, '2026-11-21');
+  // allebei zagen ze 21-11 en teller 0, en vinken af op 20-11: de volgende keer is weer 21-11
+  const a = cmd('task_complete', { id: 'fromdone-aaaa1', if_due: '2026-11-21', if_count: 0, completed_on: '2026-11-20' });
+  const b = cmd('task_complete', { id: 'fromdone-aaaa1', if_due: '2026-11-21', if_count: 0, completed_on: '2026-11-20' });
+  assert.equal(status(run(db, [a]), a), 'ok');
+  assert.equal(task(db, 'fromdone-aaaa1').due.date, '2026-11-21');
+  assert.equal(status(run(db, [b]), b), 'ok', 'geen fout: de actie is al gedaan');
+  assert.equal(task(db, 'fromdone-aaaa1').completed_count, 1, 'één keer geteld');
+  // wie de nieuwe teller zag, vinkt gewoon nog eens af
+  const c = cmd('task_complete', { id: 'fromdone-aaaa1', if_due: '2026-11-21', if_count: 1, completed_on: '2026-11-20' });
+  assert.equal(status(run(db, [c]), c), 'ok');
+  assert.equal(task(db, 'fromdone-aaaa1').completed_count, 2);
+  for (const bad of [-1, 1.5, '1', null]) {
+    const x = cmd('task_complete', { id: 'fromdone-aaaa1', if_count: bad });
+    const s = status(run(db, [x]), x);
+    assert.ok(typeof s === 'object' && s.error_code === 'INVALID_ARG', JSON.stringify([bad, s]));
+  }
+  assert.equal(task(db, 'fromdone-aaaa1').completed_count, 2);
+});
+
 test('fromCompletion: alleen true is een geldige regel; false en andere waarden worden geweigerd', () => {
   const db = mkdb();
   for (const bad of [false, 1, 'ja']) {

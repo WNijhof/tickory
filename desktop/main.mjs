@@ -678,7 +678,7 @@ function fire(r) {
     toast({ xml, title: r.title, body: `${t('reminder')} · ${time}`, onClick: () => showMain(`#note=${r.noteId}`) });
     return undefined;
   }
-  const xml = reminderToastXml({ title: r.title, time, taskId: r.taskId, reminderId: r.id, moment: r.moment, t });
+  const xml = reminderToastXml({ title: r.title, time, taskId: r.taskId, reminderId: r.id, moment: r.moment, due: r.due ?? null, t });
   if (DEV_SHOT) return devNote({ kind: 'reminder', title: r.title, time, xml });
   toast({ xml, title: r.title, body: `${t('reminder')} · ${time}`, onClick: () => showMain(`#task=${r.taskId}`) });
   return undefined;
@@ -718,15 +718,23 @@ async function handleAction(url) {
   if (a.action === 'snooze') {
     // alleen op deze pc, zoals op Android: geen herinnering erbij op de server (die zou ook op de telefoon en in de browser afgaan)
     const id = `s${randomUUID().replace(/-/g, '').slice(0, 24)}`;
-    saveSettings(addSnooze(settings, { id, taskId: a.taskId, reminderId: a.reminderId, at: Date.now() + snoozeMs(syncData) }));
+    saveSettings(addSnooze(settings, { id, taskId: a.taskId, reminderId: a.reminderId, at: Date.now() + snoozeMs(syncData), due: a.due ?? null }));
     schedule();
     note(t('snoozedNote', { title }));
     return;
   }
-  const uuid = `tickory-d-${randomUUID().replace(/-/g, '').slice(0, 24)}`;
+  // Met de datum die de taak had toen de melding verscheen (if_due): is een terugkerende taak intussen al afgevinkt (in de web-app, op
+  // de telefoon), dan doet de server niets in plaats van ook de volgende keer af te vinken.
+  const send = async (args) => {
+    const uuid = `tickory-d-${randomUUID().replace(/-/g, '').slice(0, 24)}`;
+    const res = await api('/api/v1/sync', { sync_token: '*', resource_types: ['settings'], commands: [{ type: 'task_complete', uuid, args }] });
+    return res?.sync_status?.[uuid];
+  };
   try {
-    const res = await api('/api/v1/sync', { sync_token: '*', resource_types: ['settings'], commands: [{ type: 'task_complete', uuid, args: { id: a.taskId } }] });
-    if (res?.sync_status?.[uuid] !== 'ok') throw new Error('geweigerd');
+    let status = await send(a.due ? { id: a.taskId, if_due: a.due } : { id: a.taskId });
+    // een oudere server die if_due niet kent: dezelfde actie zonder (zoals de widget van de Android-app)
+    if (a.due && status?.error_code === 'UNKNOWN_ARG') status = await send({ id: a.taskId });
+    if (status !== 'ok') throw new Error('geweigerd');
     note(t('completedNote', { title }));
     // de web-app synchroniseert zelf (geen herladen: wat je daar aan het typen was, blijft staan)
     for (const w of webWindows()) w.webContents.send('desktop:sync');

@@ -65,7 +65,7 @@ async function client() {
   });
   await store.init();
   await sync.syncNow();
-  return { store, sync, actions, inbox: store.me.inbox_project_id };
+  return { store, sync, actions, transport, inbox: store.me.inbox_project_id };
 }
 
 test('afvinken van een "elke!"-taak: de client stuurt zijn eigen afvinkdag mee, en client en server komen op dezelfde datum uit', async () => {
@@ -77,11 +77,33 @@ test('afvinken van een "elke!"-taak: de client stuurt zijn eigen afvinkdag mee, 
   await c.actions.completeTask(id);
   await c.actions.completeTask(fixed);
   const sent = c.store.queue.filter((q) => q.cmd.type === 'task_complete').map((q) => q.cmd.args);
-  assert.deepEqual(sent, [{ id, if_due: '2020-01-01T09:30', completed_on: todayString() }, { id: fixed, if_due: '2020-01-01T09:30' }], 'alleen "elke!" geeft de afvinkdag mee');
+  assert.deepEqual(sent, [{ id, if_due: '2020-01-01T09:30', completed_on: todayString(), if_count: 0 }, { id: fixed, if_due: '2020-01-01T09:30' }], 'alleen "elke!" geeft de afvinkdag en de teller mee');
   const expected = nextOccurrence(`${todayString()}T09:30`, rec);
   assert.equal(c.store.view.tasks.get(id).due.date, expected, 'optimistisch');
   assert.equal(c.store.view.tasks.get(fixed).due.date, '2020-01-04T09:30', 'een vaste herhaling telt vanaf de oude datum');
   await c.sync.syncNow();
   assert.equal(c.store.view.tasks.get(id).due.date, expected, 'bevestigd door de server');
   assert.equal(c.store.view.tasks.get(id).due.recurrence.fromCompletion, true);
+});
+
+test('"elke!" vroeg afgevinkt op twee apparaten: de datum blijft gelijk, de beurt telt één keer', async () => {
+  const a = await client();
+  const morgen = nextOccurrence(todayString(), { freq: 'daily' });
+  const id = await a.actions.addTask({ content: 'Water geven', project_id: a.inbox, due: { date: morgen, recurrence: { freq: 'daily', fromCompletion: true } } });
+  await a.sync.syncNow();
+  // een tweede apparaat met dezelfde stand, dat nog niets van het afvinken op het eerste weet
+  const b = new Store(new MemoryAdapter(), { onPersistError: () => {} });
+  await b.init();
+  await b.applyResponse(await a.transport({ sync_token: '*' }));
+  const bActions = createActions(b, { makeUuid: () => `uuid-fc-b-${String(++counter).padStart(8, '0')}` });
+  await bActions.completeTask(id);
+  const fromB = b.queue.find((q) => q.cmd.type === 'task_complete').cmd;
+  await a.actions.completeTask(id);
+  await a.sync.syncNow();
+  assert.equal(a.store.view.tasks.get(id).due.date, morgen, 'de datum blijft gelijk');
+  assert.equal(a.store.view.tasks.get(id).completed_count, 1);
+  // nu komt de actie van het tweede apparaat binnen: dezelfde beurt, niet nog eens geteld
+  const res = await a.transport({ sync_token: '*', commands: [{ type: fromB.type, uuid: fromB.uuid, args: fromB.args }] });
+  assert.equal(res.sync_status[fromB.uuid], 'ok');
+  assert.equal(res.tasks.find((t) => t.id === id).completed_count, 1);
 });

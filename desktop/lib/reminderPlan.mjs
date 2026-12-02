@@ -15,7 +15,8 @@ export const LATE_MS = 15 * 60 * 1000;
  * @param {object} sync het antwoord van POST /api/v1/sync (met tasks, reminders, settings, me)
  * @param {number} now ms sinds 1970
  * @param {Set<string> | string[]} shown sleutels "herinnering|moment" die al getoond zijn
- * @returns {{ id: string, taskId: string, title: string, moment: string, at: number, key: string }[]} op volgorde van afgaan
+ * @returns {{ id: string, taskId: string, title: string, moment: string, at: number, key: string, due: string | null }[]} op volgorde
+ *   van afgaan; `due` is de datum van de taak (voor `if_due` bij Voltooien)
  */
 export function planReminders(sync, now, shown = []) {
   const done = shown instanceof Set ? shown : new Set(shown);
@@ -33,7 +34,7 @@ export function planReminders(sync, now, shown = []) {
     if (at === null || at > now + HORIZON_MS || at < now - LATE_MS) continue;
     const key = `${r.id}|${moment}`;
     if (done.has(key)) continue;
-    out.push({ id: r.id, taskId: task.id, title: String(task.content ?? '').slice(0, 300), moment, at, key });
+    out.push({ id: r.id, taskId: task.id, title: String(task.content ?? '').slice(0, 300), moment, at, key, due: dueOf(task) });
   }
   return out.sort((a, b) => a.at - b.at || a.id.localeCompare(b.id));
 }
@@ -50,10 +51,14 @@ export function planSnoozes(sync, snoozes, now) {
   for (const s of snoozes ?? []) {
     const task = tasks.get(s.taskId);
     if (!task || s.at < now - LATE_MS || s.at > now + HORIZON_MS) continue;
-    out.push({ id: s.reminderId, snoozeId: s.id, taskId: task.id, title: String(task.content ?? '').slice(0, 300), moment: epochToFloating(s.at, zone), at: s.at, key: `snooze|${s.id}` });
+    // de datum van toen de melding verscheen (een oud uitstel zonder: die van nu)
+    const due = s.due ?? dueOf(task);
+    out.push({ id: s.reminderId, snoozeId: s.id, taskId: task.id, title: String(task.content ?? '').slice(0, 300), moment: epochToFloating(s.at, zone), at: s.at, key: `snooze|${s.id}`, due });
   }
   return out.sort((a, b) => a.at - b.at);
 }
+
+const dueOf = (task) => (typeof task?.due?.date === 'string' ? task.due.date : null);
 
 /**
  * Herinneringen op notities (zoals de server en de Android-app): één tijdstip per notitie (`remind_at`, zwevend, in de tijdzone van je

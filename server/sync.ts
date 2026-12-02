@@ -765,8 +765,11 @@ function taskMove(ctx: Ctx, args: Args): void {
 function taskComplete(ctx: Ctx, args: Args): void {
   // `if_due` (optioneel): de datum die de afzender zag toen hij afvinkte. Is een terugkerende taak intussen al doorgeschoven
   // (op een ander apparaat, of vanuit de widget van de Android-app), dan is dit dezelfde afvinkactie en schuift hij niet nog eens door.
-  for (const k of Object.keys(args)) if (k !== 'id' && k !== 'if_due' && k !== 'completed_on') fail('UNKNOWN_ARG', `onbekend argument "${k}"`);
+  // `if_count` (optioneel): de `completed_count` die de afzender zag. Bij "elke!" kan de volgende datum gelijk blijven aan de vorige
+  // (vroeg afgevinkt); dan onderscheidt alleen de teller twee afvinkacties voor dezelfde beurt.
+  for (const k of Object.keys(args)) if (k !== 'id' && k !== 'if_due' && k !== 'if_count' && k !== 'completed_on') fail('UNKNOWN_ARG', `onbekend argument "${k}"`);
   if (args.if_due !== undefined && !isValidDate(args.if_due)) fail('INVALID_ARG', 'if_due moet een geldige datum zijn');
+  if (args.if_count !== undefined && !(Number.isSafeInteger(args.if_count) && (args.if_count as number) >= 0)) fail('INVALID_ARG', 'if_count moet een geheel getal vanaf 0 zijn');
   // `completed_on` (optioneel): de dag waarop de afzender afvinkte, voor "elke!" (volgende keer vanaf het afvinken). Alleen YYYY-MM-DD.
   if (args.completed_on !== undefined && !(typeof args.completed_on === 'string' && args.completed_on.length === 10 && isValidDate(args.completed_on))) fail('INVALID_ARG', 'completed_on moet een datum zijn (JJJJ-MM-DD)');
   const id = args.id as string;
@@ -775,6 +778,7 @@ function taskComplete(ctx: Ctx, args: Args): void {
   if (row.checked === 1) return; // al afgevinkt: herhaling is een no-op
   const due = row.due ? (JSON.parse(row.due as string) as { date: string; recurrence?: Recurrence }) : null;
   if (due?.recurrence && args.if_due !== undefined && args.if_due !== due.date) return; // al doorgeschoven: dezelfde afvinkactie, niets doen
+  if (due?.recurrence && args.if_count !== undefined && args.if_count !== row.completed_count) return; // deze beurt is al geteld
   const count = (row.completed_count as number) + 1;
   // "elke!" telt vanaf de afvinkdag: die geeft de afzender mee; ontbreekt hij (widget of melding van de Android-app), dan is het
   // vandaag in de tijdzone van de gebruiker (anders UTC)

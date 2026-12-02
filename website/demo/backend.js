@@ -247,9 +247,10 @@ export class DemoServer {
     switch (type) {
       case 'task_move': this.checkTaskMove(state, args); apply(); return this.dropStrangers(state, args.id, at);
       case 'task_complete':
-        // zoals de server: `if_due` is de datum die de afzender zag (de reducer doet er hetzelfde mee)
-        exactArgs(args, ['id', 'if_due', 'completed_on']);
+        // zoals de server: `if_due` is de datum en `if_count` de teller die de afzender zag (de reducer doet er hetzelfde mee)
+        exactArgs(args, ['id', 'if_due', 'if_count', 'completed_on']);
         if (args.if_due !== undefined && !isValidDate(args.if_due)) fail('INVALID_ARG', 'if_due moet een geldige datum zijn');
+        if (args.if_count !== undefined && !(Number.isSafeInteger(args.if_count) && args.if_count >= 0)) fail('INVALID_ARG', 'if_count moet een geheel getal vanaf 0 zijn');
         if (args.completed_on !== undefined && !(typeof args.completed_on === 'string' && args.completed_on.length === 10 && isValidDate(args.completed_on))) fail('INVALID_ARG', 'completed_on moet een datum zijn (JJJJ-MM-DD)');
         this.requireEditor(state, requireLive(state, 'task', args.id, 'task.id').project_id);
         return apply();

@@ -174,6 +174,25 @@ class ApiClientTest {
     }
 
     @Test
+    fun `voltooien vanuit een melding - de datum van toen gaat mee als if_due, een oudere server krijgt hem zonder`() {
+        FakeServer { Response(200, """{"sync_status":{"$uuid":"ok"},"reminders":[]}""") }.use { server ->
+            assertEquals(CompleteResult.Done, client(server).completeTask("tky_test", "task-0001", uuid, ifDue = "2026-12-03"))
+            val sent = Json.parseObject(server.requests.single().body)!!
+            assertEquals(listOf(mapOf("type" to "task_complete", "uuid" to uuid, "args" to mapOf("id" to "task-0001", "if_due" to "2026-12-03"))), sent["commands"])
+        }
+        val fallback = uuid.take(62) + "-z"
+        FakeServer { request ->
+            if (request.body.contains("if_due")) Response(200, """{"sync_status":{"$uuid":{"error_code":"UNKNOWN_ARG","error":"onbekend argument \"if_due\""}}}""")
+            else Response(200, """{"sync_status":{"$fallback":"ok"}}""")
+        }.use { server ->
+            assertEquals(CompleteResult.Done, client(server).completeTask("tky_test", "task-0001", uuid, ifDue = "2026-12-03T09:00"))
+            assertEquals(2, server.requests.size)
+            val second = Json.parseObject(server.requests[1].body)!!
+            assertEquals(listOf(mapOf("type" to "task_complete", "uuid" to fallback, "args" to mapOf("id" to "task-0001"))), second["commands"])
+        }
+    }
+
+    @Test
     fun `voltooien - geweigerd door de server`() {
         FakeServer { Response(200, """{"sync_status":{"$uuid":{"error_code":"NOT_FOUND","error":"task.id bestaat niet"}}}""") }.use { server ->
             assertEquals(CompleteResult.Rejected("NOT_FOUND", "task.id bestaat niet"), client(server).completeTask("tky_test", "task-0001", uuid))

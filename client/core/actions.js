@@ -151,9 +151,12 @@ export function createActions(store, { requestSync = () => {}, makeId = newId, m
   const completeCommand = (id) => {
     // Een terugkerende taak sturen we mee met de datum die we zagen (if_due): zo schuift hij niet twee keer door als de
     // widget van de Android-app of een ander apparaat hem tegelijk afvinkt.
-    const due = store.view.tasks.get(id)?.due;
-    // bij "elke!" telt de volgende keer vanaf vandaag: de afzender geeft zijn eigen datum mee (zijn tijdzone)
-    return { type: 'task_complete', args: due?.recurrence ? { id, if_due: due.date, ...(due.recurrence.fromCompletion ? { completed_on: todayString() } : {}) } : { id } };
+    const task = store.view.tasks.get(id);
+    const due = task?.due;
+    // Bij "elke!" telt de volgende keer vanaf vandaag: de afzender geeft zijn eigen datum mee (zijn tijdzone). De datum kan dan
+    // gelijk blijven (vroeg afgevinkt), dus gaat ook de teller mee die we zagen (if_count): zo telt dezelfde beurt maar één keer.
+    const fromDone = due?.recurrence?.fromCompletion ? { completed_on: todayString(), if_count: task.completed_count ?? 0 } : {};
+    return { type: 'task_complete', args: due?.recurrence ? { id, if_due: due.date, ...fromDone } : { id } };
   };
 
   return {

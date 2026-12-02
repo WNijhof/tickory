@@ -207,9 +207,22 @@ class ApiClient(
         }
     }
 
-    /** Vinkt een taak af. Met hetzelfde [uuid] opnieuw aanroepen is veilig: de server voert het maar één keer uit. */
-    fun completeTask(token: String, taskId: String, uuid: String): CompleteResult {
-        val command = mapOf("type" to "task_complete", "uuid" to uuid, "args" to mapOf("id" to taskId))
+    /**
+     * Vinkt een taak af. Met hetzelfde [uuid] opnieuw aanroepen is veilig: de server voert het maar één keer uit.
+     *
+     * @param ifDue de datum die de taak had toen de melding verscheen; gaat mee als `if_due`. Is een terugkerende taak intussen al
+     *   afgevinkt (in de web-app, op een ander apparaat), dan doet de server niets in plaats van ook de volgende keer af te vinken.
+     *   Een oudere server die `if_due` niet kent (`UNKNOWN_ARG`) krijgt dezelfde actie zonder, met een eigen (vast) uuid.
+     */
+    fun completeTask(token: String, taskId: String, uuid: String, ifDue: String? = null): CompleteResult {
+        val result = sendComplete(token, taskId, uuid, ifDue)
+        if (ifDue != null && result is CompleteResult.Rejected && result.code == "UNKNOWN_ARG") return sendComplete(token, taskId, uuid.take(62) + "-z", null)
+        return result
+    }
+
+    private fun sendComplete(token: String, taskId: String, uuid: String, ifDue: String?): CompleteResult {
+        val args = if (ifDue != null) mapOf("id" to taskId, "if_due" to ifDue) else mapOf("id" to taskId)
+        val command = mapOf("type" to "task_complete", "uuid" to uuid, "args" to args)
         // Alleen de uitkomst van het commando is nodig; "reminders" houdt het antwoord klein.
         val body = Json.stringify(mapOf("sync_token" to "*", "resource_types" to listOf("reminders"), "commands" to listOf(command)))
         val response = try {

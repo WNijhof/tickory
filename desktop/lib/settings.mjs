@@ -74,15 +74,18 @@ export function settingsOf(raw) {
 
 const MAX_SNOOZES = 50;
 const SNOOZE_ID = /^[A-Za-z0-9_-]{1,64}$/;
+const SNOOZE_DUE = /^\d{4}-\d{2}-\d{2}(T\d{2}:\d{2})?$/;
 const validSnooze = (s) => Boolean(s && typeof s === 'object' && SNOOZE_ID.test(s.id ?? '') && SNOOZE_ID.test(s.taskId ?? '')
-  && (s.reminderId === null || SNOOZE_ID.test(s.reminderId ?? '')) && Number.isFinite(s.at));
+  && (s.reminderId === null || SNOOZE_ID.test(s.reminderId ?? '')) && Number.isFinite(s.at)
+  && (s.due === undefined || s.due === null || SNOOZE_DUE.test(s.due)));
 
 /**
  * Een uitgestelde herinnering (Uitstellen in een melding): alleen op deze pc, zoals op Android. Er komt geen herinnering op de server
- * bij, dus hij gaat niet ook op de telefoon of in de browser af. Een eerdere uitstel van dezelfde herinnering vervalt.
+ * bij, dus hij gaat niet ook op de telefoon of in de browser af. Een eerdere uitstel van dezelfde herinnering vervalt. `due`: de datum
+ * van de taak toen de melding verscheen (voor `if_due` bij Voltooien in de melding die straks weer komt).
  */
-export function addSnooze(settings, { id, taskId, reminderId = null, at }) {
-  const entry = { id, taskId, reminderId, at };
+export function addSnooze(settings, { id, taskId, reminderId = null, at, due = null }) {
+  const entry = { id, taskId, reminderId, at, ...(due ? { due } : {}) };
   if (!validSnooze(entry)) return settings;
   const rest = settings.snoozes.filter((s) => !(s.taskId === taskId && s.reminderId === reminderId));
   return { ...settings, snoozes: [...rest, entry].slice(-MAX_SNOOZES) };

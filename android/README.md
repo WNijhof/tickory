@@ -448,6 +448,9 @@ in het antwoord: geen enkel project telt als alleen lezen.
    Bij een terugkerende taak gaat `if_due` (de datum die je zag) mee: heeft de taak intussen een andere datum, omdat de web-app of
    een ander apparaat hem al afvinkte, dan doet de server niets. De web-app stuurt `if_due` zelf ook mee, en de reducer doet
    lokaal hetzelfde. Een oudere server die `if_due` niet kent (`UNKNOWN_ARG`) krijgt dezelfde actie nog eens zonder, met een nieuw uuid.
+   Ook **Voltooien in een melding** (`sync/Completer` → `ApiClient.completeTask`) stuurt `if_due` mee: de datum van de taak toen de
+   melding verscheen (`PlannedReminder.taskDue`, ook na uitstellen). Een oude melding van een terugkerende taak die intussen al is
+   afgevinkt, vinkt zo niet ook de volgende keer af.
 
 **Veiligheid.** Het token blijft in de Keystore; de widgets lezen het niet en geen enkele widget doet zelf netwerkverkeer.
 Providers, de lijstservice (`BIND_REMOTEVIEWS`), de tikafhandeling en het middernachtalarm zijn `exported="false"`; alleen

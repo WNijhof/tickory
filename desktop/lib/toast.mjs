@@ -5,11 +5,19 @@
 const ID = /^[A-Za-z0-9_-]{8,40}$/;
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&apos;' })[c]);
 
-/** Het adres van een handeling: tickory://open?task=…, tickory://complete?task=…&reminder=…&moment=…, tickory://snooze?… */
-export function actionUrl(action, { taskId, reminderId = null, moment = null }) {
+/** Een datum van een taak zoals de server die geeft: JJJJ-MM-DD, eventueel met THH:MM. */
+const DUE = /^\d{4}-\d{2}-\d{2}(T\d{2}:\d{2})?$/;
+
+/**
+ * Het adres van een handeling: tickory://open?task=…, tickory://complete?task=…&reminder=…&moment=…&due=…, tickory://snooze?…
+ * `due` is de datum die de taak had toen de melding verscheen; Voltooien stuurt die mee als `if_due`, zodat een oude melding van een
+ * terugkerende taak die intussen al is afgevinkt de volgende keer niet ook afvinkt.
+ */
+export function actionUrl(action, { taskId, reminderId = null, moment = null, due = null }) {
   const q = new URLSearchParams({ task: taskId });
   if (reminderId) q.set('reminder', reminderId);
   if (moment) q.set('moment', moment);
+  if (due && DUE.test(due)) q.set('due', due);
   return `tickory://${action}?${q}`;
 }
 
@@ -44,19 +52,22 @@ export function parseActionUrl(url) {
   if (!ID.test(taskId ?? '')) return null;
   const reminderId = u.searchParams.get('reminder');
   const moment = u.searchParams.get('moment');
-  return {
+  const due = u.searchParams.get('due');
+  const out = {
     action, taskId,
     reminderId: reminderId && ID.test(reminderId) ? reminderId : null,
     moment: moment && /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(moment) ? moment : null,
   };
+  if (due && DUE.test(due)) out.due = due;
+  return out;
 }
 
 /**
  * De XML van de melding (ToastGeneric) met de titel, de tijd en twee knoppen. Alles via het protocol, zodat het ook werkt als de
  * melding uit het Actiecentrum komt terwijl de app al is gesloten.
  */
-export function reminderToastXml({ title, time, taskId, reminderId, moment, t, canComplete = true }) {
-  const ref = { taskId, reminderId, moment };
+export function reminderToastXml({ title, time, taskId, reminderId, moment, due = null, t, canComplete = true }) {
+  const ref = { taskId, reminderId, moment, due };
   const actions = [
     canComplete ? `<action content="${esc(t('complete'))}" activationType="protocol" arguments="${esc(actionUrl('complete', ref))}"/>` : '',
     `<action content="${esc(t('snooze'))}" activationType="protocol" arguments="${esc(actionUrl('snooze', ref))}"/>`,

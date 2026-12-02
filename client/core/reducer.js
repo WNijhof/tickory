@@ -427,6 +427,7 @@ function taskComplete(state, args, now, userId = null) {
   if (!row || row.checked) return;
   // zoals de server: een terugkerende taak die al is doorgeschoven sinds de afzender hem zag, schuift niet nog eens door
   if (row.due?.recurrence && args.if_due !== undefined && args.if_due !== row.due.date) return;
+  if (row.due?.recurrence && args.if_count !== undefined && args.if_count !== (row.completed_count ?? 0)) return; // al geteld (zie de server)
   const count = (row.completed_count ?? 0) + 1;
   const next = row.due?.recurrence ? nextDue(row.due.date, row.due.recurrence, args.completed_on) : null;
   if (next) {

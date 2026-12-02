@@ -368,6 +368,26 @@ export async function notesScenario(c: any) {
   await closeToasts();
   step('notities: versiegeschiedenis: een versie van vóór de wijziging op een ander apparaat, per dag, met opmaak en regel voor regel; terugzetten en ongedaan maken');
 
+  // ---- alleen de titel wijzigen terwijl een ander apparaat de tekst opslaat: die tekst blijft ----
+  const madeTitle = (serverState().notes as any[]).find((n) => n.id === made.id).title;
+  await evaluate(`location.hash = ${js(`#note=${made.id}`)}`);
+  await waitFor(`document.querySelector('dialog[open] .note-title')?.value === ${js(madeTitle)}`, 'de notitie open');
+  await evaluate(`document.querySelector('dialog[open] .note-title').select()`);
+  await send('Input.insertText', { text: 'Nieuwe titel' });
+  await as(aliceToken, [['note_update', { id: made.id, content: 'Tekst van het andere apparaat' }]]);
+  for (let i = 0; i < 6; i++) { await sleep(130); await send('Input.insertText', { text: String(i) }); } // blijven typen: de tekst wacht
+  await waitFor(`document.querySelector('dialog[open] .note-save-text')?.textContent === 'Opgeslagen'`, 'de titel opgeslagen');
+  await synced();
+  const afterTitle = (serverState().notes as any[]).find((n) => n.id === made.id);
+  assert.equal(afterTitle.title, 'Nieuwe titel012345');
+  assert.equal(afterTitle.content, 'Tekst van het andere apparaat', 'de tekst van het andere apparaat is niet teruggezet');
+  await waitFor(`document.querySelector('dialog[open] .ned')?.textContent.includes('Tekst van het andere apparaat')`, 'en komt daarna in de editor', 10_000);
+  await click('dialog[open] [data-fk="note-close"]');
+  await waitFor(`!document.querySelector('dialog[open]')`, 'venster dicht');
+  await as(aliceToken, [['note_update', { id: made.id, title: madeTitle, content: mine }]]);
+  await synced();
+  step('notities: alleen de titel wijzigen terwijl een ander apparaat de tekst opslaat: de tekst van dat apparaat blijft staan en komt daarna in beeld');
+
   // ---- meer notities van een ander apparaat: Overige, zoeken (ook in het archief), indeling ----
   await as(aliceToken, [
     ['note_add', { id: 'e2enotitie000001', title: 'Recept pannenkoeken', content: 'Meel, **melk** en een ei. Crème brûlée als toetje.', background: 'orange' }],

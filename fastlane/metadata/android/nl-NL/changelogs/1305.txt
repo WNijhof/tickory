@@ -1,0 +1,2 @@
+- Voltooien in een oude melding vinkt niet meer ook de volgende keer van een terugkerende taak af.
+- Alleen de titel van een notitie wijzigen zet geen oudere tekst van een ander apparaat meer terug.
