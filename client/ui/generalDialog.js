@@ -11,6 +11,7 @@ import { h, openDialog } from './dom.js';
 // letterlijke sleutels, zodat de controle op ontbrekende en ongebruikte teksten ze vindt
 const START_LABEL = {
   last: () => t('general.startLast'), inbox: () => t('bottomNav.inbox'), today: () => t('nav.today'), upcoming: () => t('nav.upcoming'), notes: () => t('note.title'),
+  alerts: () => t('alert.title'),
 };
 const SWIPE_LABEL = {
   none: () => t('swipe.action.none'), select: () => t('swipe.action.select'), complete: () => t('swipe.action.complete'),
@@ -22,12 +23,12 @@ export const SNOOZE_LABEL = {
 };
 const CLOCK_LABEL = { '24h': () => t('general.clockFull'), '12h': () => t('general.clockHalf') };
 const TAB_LABEL = {
-  inbox: () => t('bottomNav.inbox'), today: () => t('nav.today'), upcoming: () => t('nav.upcoming'), notes: () => t('note.title'),
+  inbox: () => t('bottomNav.inbox'), today: () => t('nav.today'), upcoming: () => t('nav.upcoming'), notes: () => t('note.title'), alerts: () => t('alert.title'),
   notifications: () => t('inbox.title'), completed: () => t('nav.completed'), filters: () => t('filters.title'), labels: () => t('labels.title'),
 };
 const ITEM_LABEL = {
   upcoming: () => t('nav.upcoming'), completed: () => t('nav.completed'), notifications: () => t('inbox.title'),
-  notes: () => t('note.title'), filters: () => t('filters.title'), labels: () => t('labels.title'),
+  notes: () => t('note.title'), alerts: () => t('alert.title'), filters: () => t('filters.title'), labels: () => t('labels.title'),
 };
 
 /**

@@ -92,7 +92,7 @@ function canSee(db: DatabaseSync, userId: string, name: EntityName, row: Row): b
       return isMember(db, userId, row.project_id);
     }
     case 'label': return labelVisible(db, userId, row);
-    case 'filter': case 'settings': case 'place': case 'template': return row.owner_id === userId;
+    case 'filter': case 'settings': case 'place': case 'template': case 'alert': return row.owner_id === userId;
     // een notitie: de eigenaar, en wie haar gedeeld kreeg; een foto of geluid: wie de notitie ziet
     case 'note': return noteRole(db, userId, row.id) !== null || (row.owner_id === userId && row.is_deleted === 1);
     case 'note_file': return noteRole(db, userId, row.note_id) !== null;
@@ -294,6 +294,13 @@ function verify(ctx: Ctx, e: Entity, id: string, v: Row, mode: 'add' | 'update',
       }
       break;
     }
+    case 'alert': {
+      // zoals bij een notitie: alleen je eigen labels
+      for (const l of has(given, 'labels') ? (given.labels as string[]) ?? [] : []) {
+        if (requireLive(ctx, 'label', l, 'alert.labels').owner_id !== ctx.userId) fail('INVALID_ARG', 'alert.labels: je kunt alleen je eigen labels gebruiken');
+      }
+      break;
+    }
     case 'label': {
       // Vergelijken in JavaScript, niet met SQLite's lower(): dat kent alleen ASCII, dus "Café" en "CAFÉ" waren twee labels.
       // Alleen onder je eigen labels: een ander mag best dezelfde naam gebruiken.
@@ -455,6 +462,9 @@ function checkLimits(ctx: Ctx, e: Entity, v: Row): void {
       break;
     case 'note_file':
       quota(ctx, `note_files:${v.note_id}`, LIMITS.filesPerNote, 'bestanden per notitie', () => countOf(db, 'SELECT COUNT(*) AS n FROM note_files WHERE note_id = ? AND is_deleted = 0', v.note_id as string));
+      break;
+    case 'alert':
+      quota(ctx, `alerts:${ctx.userId}`, LIMITS.alertsPerUser, 'herinneringen per gebruiker', () => countOf(db, 'SELECT COUNT(*) AS n FROM alerts WHERE owner_id = ? AND is_deleted = 0', ctx.userId));
       break;
     case 'place':
       quota(ctx, `places:${ctx.userId}`, LIMITS.placesPerUser, 'plaatsen per gebruiker', () => countOf(db, 'SELECT COUNT(*) AS n FROM places WHERE owner_id = ? AND is_deleted = 0', ctx.userId));
@@ -670,6 +680,11 @@ function deleteEntity(ctx: Ctx, e: Entity, args: Args): void {
         const before = JSON.parse(n.labels as string) as string[];
         const labels = before.filter((l) => l !== id);
         if (labels.length !== before.length) updateRow(ctx, ENTITIES.note, n.id as string, { labels });
+      }
+      for (const a of ctx.db.prepare('SELECT id, labels FROM alerts WHERE is_deleted = 0 AND labels LIKE ?').all(`%${id}%`) as Row[]) {
+        const before = JSON.parse(a.labels as string) as string[];
+        const labels = before.filter((l) => l !== id);
+        if (labels.length !== before.length) updateRow(ctx, ENTITIES.alert, a.id as string, { labels });
       }
       break;
     }
@@ -1092,8 +1107,8 @@ export function audienceSince(db: DatabaseSync, since: number, actor: string): S
      UNION SELECT owner_id FROM reminders WHERE rev > ? UNION SELECT owner_id FROM user_settings WHERE rev > ?
      UNION SELECT owner_id FROM places WHERE rev > ? UNION SELECT owner_id FROM templates WHERE rev > ?
      UNION SELECT owner_id FROM notifications WHERE rev > ? UNION SELECT owner_id FROM notes WHERE rev > ?
-     UNION SELECT owner_id FROM note_files WHERE rev > ?`,
-    since, since, since, since, since, since, since, since, since,
+     UNION SELECT owner_id FROM note_files WHERE rev > ? UNION SELECT owner_id FROM alerts WHERE rev > ?`,
+    since, since, since, since, since, since, since, since, since, since,
   );
   // gedeelde notities: eigenaar en ontvangers van wat er aan notities, hun bestanden en de delingen zelf veranderde
   collect(
@@ -1195,7 +1210,7 @@ function visibility(name: EntityName, uid: string): { sql: string; params: strin
           + ` OR (is_deleted = 1 AND owner_id IN (SELECT pm.user_id FROM project_members pm WHERE pm.is_deleted = 0 AND pm.project_id IN (${MY_PROJECTS}))))`,
         params: [uid, uid, uid],
       };
-    case 'filter': case 'settings': case 'place': case 'template': return { sql: 'owner_id = ?', params: [uid] };
+    case 'filter': case 'settings': case 'place': case 'template': case 'alert': return { sql: 'owner_id = ?', params: [uid] };
     case 'note': return { sql: `(owner_id = ? OR id IN (${NOTES_SHARED_WITH}))`, params: [uid, uid] };
     case 'note_file': return { sql: `note_id IN (${NOTES_I_SEE})`, params: [uid, uid] };
     case 'note_share': return { sql: '(owner_id = ? OR user_id = ?)', params: [uid, uid] };

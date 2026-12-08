@@ -6,6 +6,8 @@ import android.content.Intent
 import android.util.Log
 import io.github.wnijhof.tickory.R
 import io.github.wnijhof.tickory.geo.GeoEngine
+import io.github.wnijhof.tickory.core.AlertReminders
+import io.github.wnijhof.tickory.core.Ids
 import io.github.wnijhof.tickory.core.ReminderLogic
 import io.github.wnijhof.tickory.sync.Completer
 import io.github.wnijhof.tickory.sync.Session
@@ -39,6 +41,13 @@ class AlarmReceiver : BroadcastReceiver() {
 /** De knoppen van een melding: "Voltooien", "Over 10 minuten" en "Over 1 uur". */
 class ActionReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
+        if (intent.action == AlertAlarm.ACTION_DISMISS) {
+            // Sluiten op de melding van een losse herinnering: alleen de melding weg (op dit toestel); de volgende keer komt vanzelf
+            val id = intent.getStringExtra(AlertAlarm.EXTRA_REMINDER_ID)?.takeIf { AlertReminders.isAlert(it) && Ids.isSafeId(it) } ?: return
+            AlertAlarm.cancel(context.applicationContext, id)
+            AlertPopupActivity.closeFor(id)
+            return
+        }
         val reminder = Notifications.reminderFrom(intent) ?: return
         val app = context.applicationContext
         when (intent.action) {
@@ -84,6 +93,7 @@ class SystemEventsReceiver : BroadcastReceiver() {
         val app = context.applicationContext
         try {
             Notifications.ensureChannel(app) // de naam van het kanaal volgt de taal van het toestel
+            AlertAlarm.ensureChannel(app)
             ReminderEngine.replan(app)
             // na het opstarten zijn de aanvragen bij Android weg: opnieuw aanvragen (zonder te wachten op een positie)
             GeoEngine.refresh(app, check = false)

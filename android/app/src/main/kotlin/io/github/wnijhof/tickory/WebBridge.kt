@@ -7,6 +7,7 @@ import io.github.wnijhof.tickory.core.Json
 import io.github.wnijhof.tickory.geo.GeoEngine
 import io.github.wnijhof.tickory.reminders.AlarmScheduler
 import io.github.wnijhof.tickory.reminders.Background
+import io.github.wnijhof.tickory.reminders.AlertAlarm
 import io.github.wnijhof.tickory.reminders.Notifications
 import io.github.wnijhof.tickory.store.Prefs
 import io.github.wnijhof.tickory.sync.Session
@@ -57,6 +58,11 @@ class WebBridge(private val activity: MainActivity) {
                 // dringende herinneringen: gekozen op dit toestel, en of ze door Niet storen heen mogen
                 "urgent" to Prefs(app).urgentReminders,
                 "urgentBypassDnd" to Notifications.urgentBypassesDnd(app),
+                // losse herinneringen (zie AlertAlarm): pop-up en blijven herhalen (keuzes op dit toestel), en wat Android toestaat
+                "alertPopup" to Prefs(app).alertPopup,
+                "alertInsistent" to Prefs(app).alertInsistent,
+                "alertFullScreen" to AlertAlarm.canUseFullScreen(app),
+                "alertOverlay" to AlertAlarm.canDrawOverlays(app),
                 "appVersion" to BuildConfig.VERSION_NAME,
             ),
         )
@@ -82,6 +88,33 @@ class WebBridge(private val activity: MainActivity) {
     fun openUrgentSettings() {
         if (!activity.isTrustedPage()) return
         activity.runOnUiThread { activity.openUrgentSettings() }
+    }
+
+    /** Losse herinneringen als pop-up over het scherm (zie Prefs.alertPopup). */
+    @JavascriptInterface
+    fun setAlertPopup(on: Boolean) {
+        if (!activity.isTrustedPage()) return
+        Prefs(app).alertPopup = on
+    }
+
+    /** Het geluid van een losse herinnering blijft herhalen tot je reageert (zie Prefs.alertInsistent). */
+    @JavascriptInterface
+    fun setAlertInsistent(on: Boolean) {
+        if (!activity.isTrustedPage()) return
+        Prefs(app).alertInsistent = on
+    }
+
+    /** Waar je de schermvullende pop-up toestaat (Android 14 en nieuwer), "Weergeven over andere apps", of het kanaal van de pop-ups. */
+    @JavascriptInterface
+    fun openAlertSettings(which: String?) {
+        if (!activity.isTrustedPage()) return
+        activity.runOnUiThread {
+            when (which) {
+                "fullscreen" -> activity.openFullScreenSettings()
+                "overlay" -> activity.openOverlaySettings()
+                else -> activity.openAlertChannelSettings()
+            }
+        }
     }
 
     @JavascriptInterface

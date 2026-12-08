@@ -27,6 +27,7 @@ import { pushChoices } from '../shared/notifications.js';
 import { generalOf } from '../shared/general.js';
 import { canEditRole } from '../shared/roles.js';
 import { lastNoteReminder, noteHeadline } from '../shared/notes.js';
+import { ALERT_LIMITS, alertFiresBetween, alertHeadline, clockMinutes, fromClockMinutes } from '../shared/alerts.js';
 import { noteRole } from './noteAccess.ts';
 
 /** Hoe lang na het tijdstip een herinnering nog verstuurd wordt (bijvoorbeeld na een herstart van de server). */
@@ -375,6 +376,15 @@ export function createPush(cfg: PushConfig) {
          WHERE owner_id = ? AND is_deleted = 0 AND trashed_at IS NULL AND remind_at IS NOT NULL AND remind_at <= ?
          ORDER BY remind_at DESC LIMIT ${MAX_DUE_PER_OWNER_PER_ROUND}`,
       );
+      // Losse herinneringen (shared/alerts.js) die rond nu kunnen afgaan: een eenmalige waarvan de keer (of de vooraankondiging,
+      // hooguit een week eerder) in het venster valt, en elke herhaling die begonnen is en niet afgelopen. Niet afgerond (Klaar).
+      // De precieze keren in JavaScript; zonder LIMIT op de keuze, zodat een oude herhaling niet achter veel eenmalige wegvalt (het
+      // aantal is per gebruiker begrensd, en per ronde telt MAX_DUE_PER_OWNER_PER_ROUND wat er werkelijk verstuurd wordt).
+      const pickAlerts = db.prepare(
+        `SELECT id, title, description, at, repeat, until, advance, skip_until, done_at FROM alerts
+         WHERE owner_id = ? AND is_deleted = 0 AND done_at IS NULL
+           AND ((repeat IS NULL AND at BETWEEN ? AND ?) OR (repeat IS NOT NULL AND at <= ? AND (until IS NULL OR until >= ?)))`,
+      );
       for (const owner of owners) {
         if (Date.now() - started > TICK_BUDGET_MS) break;
         const zone = zoneOf(owner);
@@ -431,6 +441,33 @@ export function createPush(cfg: PushConfig) {
           out.failed += results.filter((x) => !x.ok).length;
           if (results.some((x) => x.ok) || !results.some((x) => x.retryable)) {
             db.prepare('INSERT OR IGNORE INTO reminder_deliveries (reminder_id, moment, user_id, sent_at) VALUES (?, ?, ?, ?)').run(key, moment, owner, new Date(at).toISOString());
+          }
+        }
+        // Losse herinneringen: de keer zelf onder "alert:<id>", de vooraankondiging onder "alert-advance:<id>", elk één keer per
+        // tijdstip. Alleen "Openen": afgaan verandert niets op de server (Klaar en Overslaan doe je in de app).
+        const hiPlus = fromClockMinutes((clockMinutes(hi) ?? 0) + ALERT_LIMITS.advance);
+        let alertsSent = 0;
+        for (const a of pickAlerts.all(owner, lo, hiPlus, hiPlus, lo.slice(0, 10)) as Row[]) {
+          if (Date.now() - started > TICK_BUDGET_MS || alertsSent >= MAX_DUE_PER_OWNER_PER_ROUND) break;
+          const alert = { ...a, repeat: a.repeat ? JSON.parse(a.repeat as string) : null };
+          for (const fire of alertFiresBetween(alert, lo, hi)) {
+            const epoch = floatingToEpoch(fire.moment, zone);
+            if (epoch === null || epoch > at || at - epoch > LATE_WINDOW_MS) continue;
+            const key = `${fire.kind === 'advance' ? 'alert-advance' : 'alert'}:${a.id as string}`;
+            if (db.prepare('SELECT 1 FROM reminder_deliveries WHERE reminder_id = ? AND moment = ?').get(key, fire.moment)) continue;
+            out.due += 1;
+            alertsSent += 1;
+            const payload = {
+              v: 1, type: 'alert-reminder', id: key, alert_id: a.id, title: alertHeadline(alert, 300), moment: fire.moment, at: fire.at,
+              advance: fire.kind === 'advance',
+            };
+            const topic = createHash('sha256').update(`${key}|${fire.moment}`).digest('base64url').slice(0, 32);
+            const results = await Promise.all(subscriptionsOf(owner).map((s) => deliver(s, payload, topic)));
+            out.sent += results.filter((x) => x.ok).length;
+            out.failed += results.filter((x) => !x.ok).length;
+            if (results.some((x) => x.ok) || !results.some((x) => x.retryable)) {
+              db.prepare('INSERT OR IGNORE INTO reminder_deliveries (reminder_id, moment, user_id, sent_at) VALUES (?, ?, ?, ?)').run(key, fire.moment, owner, new Date(at).toISOString());
+            }
           }
         }
       }

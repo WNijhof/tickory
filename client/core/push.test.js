@@ -290,3 +290,33 @@ test('service worker: een herinnering op een notitie wordt een melding met allee
   await closed.dispatch('notificationclick', { action: 'open', notification: { data: sw.shown[0].options.data, close() {} } });
   assert.deepEqual(closed.calls, ['open /#note=note-aaaa11111']);
 });
+
+// ---------- losse herinneringen (Herinneringen, SPEC 5r) ----------
+
+test('service worker: een losse herinnering blijft staan, trilt en opent bij tikken de herinnering', async () => {
+  const ALERT = { v: 1, type: 'alert-reminder', id: 'alert:alert-aaaa1111', alert_id: 'alert-aaaa1111', title: 'Medicijnen', moment: '2026-12-01T09:00', at: '2026-12-01T09:00', advance: false, lang: 'nl' };
+  const messages = [];
+  const win = { url: 'https://taken.example.nl/', focus: async () => {}, postMessage: (m) => messages.push(m) };
+  const sw = serviceWorker({ windows: [win] });
+  await sw.dispatch('push', pushEvent(ALERT));
+  await sw.dispatch('push', pushEvent({ ...ALERT, id: 'alert-advance:alert-aaaa1111', moment: '2026-12-01T08:45', advance: true }));
+  await sw.dispatch('push', pushEvent({ ...ALERT, title: '', lang: 'en', advance: true, moment: '2026-12-01T08:45' }));
+  await sw.dispatch('push', pushEvent({ ...ALERT, alert_id: '../x' }));
+  assert.deepEqual(sw.shown.map((n) => [n.title, n.options.body]), [
+    ['Medicijnen', 'Herinnering · 09:00'],
+    ['Medicijnen', 'Vooraankondiging · om 09:00'],
+    ['Reminder', 'Advance notice · at 09:00'],
+    ['Meldingen werken', 'Zo komt een herinnering van Tickory binnen.'],
+  ], 'de vooraankondiging noemt de tijd van de keer zelf; een vreemd id: de neutrale melding');
+  assert.equal(sw.shown[0].options.tag, 'tickory-alert-alert-aaaa1111-2026-12-01T09:00');
+  assert.equal(sw.shown[1].options.tag, 'tickory-alert-alert-aaaa1111-a2026-12-01T08:45', 'de vooraankondiging vervangt de keer zelf niet');
+  assert.equal(sw.shown[0].options.requireInteraction, true);
+  assert.equal(sw.shown[0].options.renotify, true);
+  assert.ok(sw.shown[0].options.vibrate.length > 0);
+  assert.deepEqual(JSON.parse(JSON.stringify(sw.shown[0].options.actions)), [{ action: 'open', title: 'Openen' }]);
+  await sw.dispatch('notificationclick', { action: '', notification: { data: sw.shown[0].options.data, close() {} } });
+  assert.deepEqual(JSON.parse(JSON.stringify(messages)), [{ type: 'open-alert', id: 'alert-aaaa1111' }]);
+  const closed = serviceWorker({ windows: [] });
+  await closed.dispatch('notificationclick', { action: 'open', notification: { data: sw.shown[0].options.data, close() {} } });
+  assert.deepEqual(closed.calls, ['open /#alert=alert-aaaa1111']);
+});

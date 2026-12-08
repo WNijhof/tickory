@@ -141,7 +141,9 @@ class ApiClient(
         // "notes": herinneringen op notities (zie NoteReminders). Een server zonder notities noemt "notes" in zijn weigering: dan
         // eerst hetzelfde zonder notities, en pas daarna met minder.
         // "filters": opgeslagen filters voor een widget (zie FilterLang).
-        val attempts = ArrayDeque(listOf(types + listOf("places", "notifications", "settings", "comments", "notes", "filters"), types + "places", types))
+        // "alerts": losse herinneringen (zie AlertReminders). Net als bij notities: noemt een oudere server "alerts" in zijn weigering,
+        // dan eerst hetzelfde zonder.
+        val attempts = ArrayDeque(listOf(types + listOf("places", "notifications", "settings", "comments", "notes", "filters", "alerts"), types + "places", types))
         var response: Response? = null
         while (attempts.isNotEmpty()) {
             val attempt = attempts.removeFirst()
@@ -151,8 +153,9 @@ class ApiClient(
                 return FetchResult.Failed(classify(e), 0)
             }
             if (response.status != 400) break
-            val refusedNotes = Json.parseObject(response.body)?.text("error")?.contains("\"notes\"") == true
-            if ("notes" in attempt && refusedNotes) attempts.addFirst(attempt - "notes")
+            val error = Json.parseObject(response.body)?.text("error").orEmpty()
+            val refused = listOf("alerts", "notes").filter { it in attempt && error.contains("\"$it\"") }
+            if (refused.isNotEmpty()) attempts.addFirst(attempt - refused.toSet())
         }
         if (response == null) return FetchResult.Failed(null, 0)
         if (response.status == 401) return FetchResult.Unauthorized

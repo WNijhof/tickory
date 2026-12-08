@@ -34,6 +34,9 @@ test('startpagina: een route, of null voor waar je was', () => {
 test('een plek uit het adres: alleen de vaste namen', () => {
   assert.equal(viewFromHash('#view=today'), 'today');
   assert.equal(viewFromHash('#view=notes'), 'notes');
+  assert.equal(viewFromHash('#view=alerts'), 'alerts'); // Herinneringen: de snelkoppeling en de wekker-melding op Android
+  assert.deepEqual(startRoute('alerts'), { type: 'alerts' });
+  assert.equal(generalCheck({ start_page: 'alerts', sidebar_hidden: ['alerts'], bottom_tabs: ['inbox', 'today', 'alerts', 'notes'] }), null);
   assert.equal(viewFromHash('#view=productivity'), 'productivity');
   assert.equal(viewFromHash('#view=completed'), 'completed'); // Voltooid in het systeemvak van de desktop-app
   assert.deepEqual(startRoute('completed'), { type: 'completed' });

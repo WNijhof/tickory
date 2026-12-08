@@ -27,9 +27,10 @@ If you are looking for a free Todoist alternative that you run yourself: Tickory
 - **Notes**, modelled on [Anchor](https://github.com/ZhFahim/anchor) (see [Credits](#credits)): formatting, checklists, colours, labels, pictures and audio, reminders, version history, sharing, import from Keep and Markdown.
 - **Together:** shared projects (can edit or view only), assigning, @-mentions, notifications, activity log.
 - **Reminders:** in the browser (Web Push) and as alarms in the Android app, also at a place.
+- **Standalone reminders**, separate from tasks, like a reminder app: they go off as a pop-up over everything (on Android the screen turns on, also when locked), repeat every hour, day, week, month or year ("the last Friday"), with an early warning, snooze, skip and finish. See [standalone reminders](https://wnijhof.github.io/tickory/en/guide/standalone-reminders.html).
 - **Search, filters, templates, undo, selecting several tasks, keyboard shortcuts.**
 - **Offline** on several devices at once; changes from others arrive within seconds.
-- **Apps:** installable web app (PWA), Android app with widgets, Windows desktop app (tray, global Add task shortcut, reminders as Windows notifications), browser extension.
+- **Apps:** installable web app (PWA), Android app with widgets, Windows desktop app (tray, global Add task shortcut, reminders as Windows notifications, standalone reminders as a pop-up on top of all windows), browser extension.
 - **Accounts:** multiple users, two-step verification, SSO (OpenID Connect), backups from the app.
 - **Import** from Todoist (backup zip or CSV) and Google Keep; export as CSV or JSON.
 - **Languages:** English and Dutch, including the dates you type.

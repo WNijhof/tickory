@@ -39,6 +39,18 @@ const NL = {
   todayOne: '{n} taak vandaag', todayOther: '{n} taken vandaag', leftOne: 'Nog {n} taak voor vandaag', leftOther: 'Nog {n} taken voor vandaag',
   withOverdue: '{today}, {n} over tijd',
   testTitle: 'Meldingen werken', testBody: 'Zo komt een herinnering van Tickory binnen.',
+  alertHeader: 'Herinnering', alertAdvance: 'Vooraankondiging', alertAdvanceIn: 'Vooraankondiging · over {duration}',
+  alertScheduled: 'Gepland voor {when}', alertRepeat: 'Herhaling: {rule}', alertUntil: 'tot en met {date}', alertNext: 'Volgende keer: {when}',
+  alertLast: 'Dit was de laatste keer', alertLabels: 'Labels: {labels}', alertCounter: '{i} van {n}',
+  alertSnooze: 'Sluimeren', alertDismiss: 'Sluiten', alertMore: 'Meer', alertOpen: 'Openen in Tickory', alertSkip: 'Volgende overslaan',
+  alertComplete: 'Afronden (niet meer herhalen)', alertDelete: 'Verwijderen', alertSkipConfirm: 'De volgende keer ({when}) overslaan?',
+  alertCompleteConfirm: 'Deze herinnering afronden? Hij herhaalt dan niet meer.', alertDeleteConfirm: 'Deze herinnering verwijderen?',
+  alertSnoozeTitle: 'Sluimeren', alertSnoozeDefault: '{duration} (standaard)', alertSnoozeCustom: 'Tot een eigen tijd', alertSnoozeUntil: 'Sluimeren tot',
+  alertBack: 'Terug', alertCancel: 'Annuleren', alertWorking: 'Bezig…',
+  alertFailed: 'Dat lukte niet: geen verbinding met de server. Probeer het opnieuw, of doe het later in de app.',
+  alertDone: 'Afgerond: "{title}"', alertSkipped: 'Overgeslagen. De volgende keer is {when}.', alertDeleted: 'Verwijderd: "{title}"',
+  alertTimePast: 'Kies een tijd in de toekomst.', alertSnoozedNote: 'Gesluimerd tot {when}: "{title}"', alertGone: 'Deze herinnering is intussen verwijderd.',
+  alertTestTitle: 'Zo ziet een herinnering eruit', alertTestBody: 'Een herinnering uit Herinneringen komt zo over al je vensters heen, met geluid. Sluimeren of Sluiten.',
 };
 const EN = {
   quickAdd: 'Add task', show: 'Show Tickory', settings: 'Settings', stayInTray: 'Keep running in the tray',
@@ -78,6 +90,18 @@ const EN = {
   todayOne: '{n} task today', todayOther: '{n} tasks today', leftOne: '{n} task left for today', leftOther: '{n} tasks left for today',
   withOverdue: '{today}, {n} overdue',
   testTitle: 'Notifications work', testBody: 'This is how a Tickory reminder arrives.',
+  alertHeader: 'Reminder', alertAdvance: 'Advance notice', alertAdvanceIn: 'Advance notice · in {duration}',
+  alertScheduled: 'Scheduled for {when}', alertRepeat: 'Repeat: {rule}', alertUntil: 'until {date}', alertNext: 'Next time: {when}',
+  alertLast: 'This was the last time', alertLabels: 'Labels: {labels}', alertCounter: '{i} of {n}',
+  alertSnooze: 'Snooze', alertDismiss: 'Dismiss', alertMore: 'More', alertOpen: 'Open in Tickory', alertSkip: 'Skip next',
+  alertComplete: 'Complete (stop repeating)', alertDelete: 'Delete', alertSkipConfirm: 'Skip the next time ({when})?',
+  alertCompleteConfirm: 'Complete this reminder? It will no longer repeat.', alertDeleteConfirm: 'Delete this reminder?',
+  alertSnoozeTitle: 'Snooze', alertSnoozeDefault: '{duration} (default)', alertSnoozeCustom: 'Until a time you choose', alertSnoozeUntil: 'Snooze until',
+  alertBack: 'Back', alertCancel: 'Cancel', alertWorking: 'Working…',
+  alertFailed: 'That did not work: no connection with the server. Try again, or do it later in the app.',
+  alertDone: 'Completed: "{title}"', alertSkipped: 'Skipped. The next time is {when}.', alertDeleted: 'Deleted: "{title}"',
+  alertTimePast: 'Choose a time in the future.', alertSnoozedNote: 'Snoozed until {when}: "{title}"', alertGone: 'This reminder has been deleted in the meantime.',
+  alertTestTitle: 'This is what a reminder looks like', alertTestBody: 'A reminder from Reminders appears on top of all your windows like this, with a sound. Snooze or Dismiss.',
 };
 
 /** De taal: wat je in de app koos, anders die van Windows (Nederlands bij nl-*, anders Engels). */
@@ -86,6 +110,12 @@ export const langOf = (chosen, locale) => chosen ?? (String(locale ?? '').toLowe
 export function translator(lang) {
   const table = lang === 'nl' ? NL : EN;
   return (key, vars = {}) => String(table[key] ?? EN[key] ?? key).replace(/\{(\w+)\}/g, (_, k) => String(vars[k] ?? ''));
+}
+
+/** De tekst zelf, met {plekken} er nog in (voor een pagina die ze zelf invult, zoals de pop-up van een herinnering). */
+export function template(lang, key) {
+  const table = lang === 'nl' ? NL : EN;
+  return String(table[key] ?? EN[key] ?? key);
 }
 
 export const KEYS = Object.freeze(Object.keys(NL));

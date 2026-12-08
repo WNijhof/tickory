@@ -1,7 +1,8 @@
 // De brug tussen de web-app (van je eigen server) en de desktop-app: `window.TickoryDesktop`, zoals `window.TickoryAndroid` in de
 // Android-app. De web-app geeft zo het sessietoken door (voor de herinneringen), zegt dat er iets aan de herinneringen veranderde,
 // geeft het aantal taken van vandaag door (voor de badge), het thema (Weergave) en sluit het venster Taak toevoegen. De desktop-app kan de web-app naar een
-// vast overzicht sturen (#view=…) of een taak laten openen (#task=…). Niets anders gaat over deze brug.
+// vast overzicht sturen (#view=…) of een taak, notitie of herinnering laten openen (#task=…, #note=…, #alert=…). Niets anders gaat
+// over deze brug.
 const { contextBridge, ipcRenderer } = require('electron');
 
 const safeText = (s, max) => (typeof s === 'string' ? s.slice(0, max) : '');
@@ -45,6 +46,10 @@ contextBridge.exposeInMainWorld('TickoryDesktop', {
   testNotification: () => ipcRenderer.invoke('desktop:test-notification'),
   /** De instellingen van Windows voor meldingen (aan of uit per app, Niet storen). */
   openNotificationSettings: () => ipcRenderer.send('desktop:notification-settings'),
+  /** Losse herinneringen als pop-up bovenop alle vensters (true) of als melding van Windows (false); geeft { ok }. */
+  setAlertPopup: (on) => ipcRenderer.invoke('desktop:set-alert-popup', on === true),
+  /** Zo ziet de pop-up van een herinnering eruit (met geluid); geeft { ok }. */
+  testAlert: () => ipcRenderer.invoke('desktop:test-alert'),
   /** Wat te doen als de desktop-app vraagt Instellingen te openen; daarmee weet de app ook dat deze web-app dat kan. */
   onOpenSettings: (callback) => {
     settingsListener = typeof callback === 'function' ? callback : null;
@@ -65,7 +70,7 @@ ipcRenderer.on('desktop:appearance', (_event, a) => {
 
 // de desktop-app vraagt om een plek in de web-app: alleen een fragment (#view=…, #task=…), nooit een ander adres
 ipcRenderer.on('desktop:navigate', (_event, hash) => {
-  if (typeof hash === 'string' && /^#(?:view=[a-z-]+|(?:task|note|notification)=[A-Za-z0-9_-]{8,40}|quickadd|split|help(?:=[a-z0-9-]{1,60})?)$/.test(hash)) {
+  if (typeof hash === 'string' && /^#(?:view=[a-z-]+|(?:task|note|notification|alert)=[A-Za-z0-9_-]{8,40}|quickadd|split|help(?:=[a-z0-9-]{1,60})?)$/.test(hash)) {
     if (location.hash === hash) window.dispatchEvent(new HashChangeEvent('hashchange'));
     else location.hash = hash;
   }

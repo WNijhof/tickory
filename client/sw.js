@@ -5,7 +5,7 @@
 // Een wijziging in de app is daardoor na de eerstvolgende keer openen actief.
 // Voeg je een bestand toe aan de app, zet het dan in SHELL (een test controleert dat de lijst compleet is).
 
-const CACHE = 'tickory-v168';
+const CACHE = 'tickory-v169';
 const SHELL = [
   '/',
   '/app.css',
@@ -13,6 +13,7 @@ const SHELL = [
   '/dnd.css',
   '/templates.css',
   '/notes.css',
+  '/alerts.css',
   '/patterns/code.svg',
   '/patterns/groceries.svg',
   '/patterns/music.svg',
@@ -44,6 +45,8 @@ const SHELL = [
   '/core/noteImport.js',
   '/core/noteHistory.js',
   '/ui/notes.js',
+  '/ui/alerts.js',
+  '/ui/alertEditor.js',
   '/ui/exportDialog.js',
   '/ui/importDialog.js',
   '/ui/appearance.js',
@@ -181,6 +184,7 @@ const SHELL = [
   '/core/markdown.js',
   '/core/noteDoc.js',
   '/core/notes.js',
+  '/core/alerts.js',
   '/core/selectors.js',
   '/core/shortcuts.js',
   '/core/sso.js',
@@ -198,6 +202,7 @@ const SHELL = [
   '/i18n/nl.js',
   '/vendor/nlDatum.generated.js',
   '/shared/activity.js',
+  '/shared/alerts.js',
   '/shared/attachments.js',
   '/shared/notifications.js',
   '/shared/orderKey.js',
@@ -307,12 +312,14 @@ function snoozeTitle(text, data) {
 const PUSH_TEXT = {
   nl: {
     reminder: 'Herinnering', complete: 'Voltooien', snooze: 'Over 10 minuten', in: 'Over', test: 'Meldingen werken', testBody: 'Zo komt een herinnering van Tickory binnen.', open: 'Openen', note: 'Notitie',
+    advance: 'Vooraankondiging', at: 'om',
     assigned: '{actor} heeft je een taak toegewezen', comment: '{actor} reageerde op een taak', commentProject: '{actor} schreef een opmerking bij het project',
     mention: '{actor} noemde je in een opmerking', completed: '{actor} heeft je taak afgevinkt', shared: '{actor} heeft je toegevoegd aan een project',
     sharedNote: '{actor} heeft een notitie met je gedeeld', other: '{actor} deed iets in een gedeeld project', someone: 'Iemand',
   },
   en: {
     reminder: 'Reminder', complete: 'Complete', snooze: 'In 10 minutes', in: 'In', test: 'Notifications work', testBody: 'This is how a Tickory reminder arrives.', open: 'Open', note: 'Note',
+    advance: 'Advance notice', at: 'at',
     assigned: '{actor} assigned you a task', comment: '{actor} commented on a task', commentProject: '{actor} commented on the project',
     mention: '{actor} mentioned you in a comment', completed: '{actor} completed your task', shared: '{actor} added you to a project',
     sharedNote: '{actor} shared a note with you', other: '{actor} did something in a shared project', someone: 'Someone',
@@ -361,6 +368,28 @@ function notificationFor(data) {
         tag: `tickory-note-${data.note_id}-${data.moment}`,
         requireInteraction: true,
         data: { noteId: data.note_id },
+        actions: [{ action: 'open', title: text.open }],
+      },
+    };
+  }
+  if (data && data.type === 'alert-reminder' && typeof data.alert_id === 'string' && SAFE_ID.test(data.alert_id)) {
+    // een losse herinnering (Herinneringen, SPEC 5r): blijft staan tot je reageert, trilt en meldt zich opnieuw; alleen Openen
+    // (sluimeren gebeurt per apparaat in de app, Klaar en Overslaan in het venster van de herinnering)
+    const clock = (v) => (typeof v === 'string' && v.length >= 16 ? v.slice(11, 16) : '');
+    const advance = data.advance === true;
+    const time = clock(advance ? data.at : data.moment);
+    const head = advance ? text.advance : text.reminder;
+    const moment = typeof data.moment === 'string' ? data.moment.slice(0, 16) : '';
+    return {
+      title: typeof data.title === 'string' && data.title ? data.title : text.reminder,
+      options: {
+        ...base,
+        body: time ? (advance ? `${head} · ${text.at} ${time}` : `${head} · ${time}`) : head,
+        tag: `tickory-alert-${data.alert_id}-${advance ? 'a' : ''}${moment}`,
+        requireInteraction: true,
+        renotify: true,
+        vibrate: [400, 200, 400, 200, 400],
+        data: { alertId: data.alert_id },
         actions: [{ action: 'open', title: text.open }],
       },
     };
@@ -416,9 +445,10 @@ self.addEventListener('notificationclick', (event) => {
       await open.focus();
       if (d.notificationId) open.postMessage({ type: 'open-notification', id: d.notificationId });
       else if (d.noteId) open.postMessage({ type: 'open-note', id: d.noteId });
+      else if (d.alertId) open.postMessage({ type: 'open-alert', id: d.alertId });
       else if (d.taskId) open.postMessage({ type: 'open-task', id: d.taskId });
       return;
     }
-    await self.clients.openWindow(d.notificationId ? `/#notification=${d.notificationId}` : d.noteId ? `/#note=${d.noteId}` : d.taskId ? `/#task=${d.taskId}` : '/');
+    await self.clients.openWindow(d.notificationId ? `/#notification=${d.notificationId}` : d.noteId ? `/#note=${d.noteId}` : d.alertId ? `/#alert=${d.alertId}` : d.taskId ? `/#task=${d.taskId}` : '/');
   })());
 });

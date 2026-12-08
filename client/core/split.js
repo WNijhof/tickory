@@ -2,14 +2,14 @@
 //
 // De toestand is `{ main, side, active }`: de route van de linker kolom (het gewone scherm), die van de rechter kolom (of null: niet
 // gesplitst) en welke kolom actief is ('main' of 'side'). De zijbalk werkt op de actieve kolom: een klik op een project zet dat
-// project in de kolom waar je het laatst in klikte, zoals de tabbladgroepen van een code-editor. Alleen lijsten en notities kunnen
+// project in de kolom waar je het laatst in klikte, zoals de tabbladgroepen van een code-editor. Alleen lijsten, notities en herinneringen kunnen
 // rechts staan (SIDE_TYPES); de rest (zoeken, instellingen, Productiviteit, de handleiding …) gaat altijd links open.
 //
 // Een open notitie in een kolom is de route `{ type: 'note', id, from }`: `from` is de lijst van notities waar je vandaan kwam
 // (de id van de route Notities: '', 'archive', 'trash' of 'label:<id>'), zodat terug daar weer uitkomt.
 
 /** Wat er in de rechter kolom kan staan. */
-export const SIDE_TYPES = ['today', 'upcoming', 'project', 'filter', 'label', 'notes', 'note'];
+export const SIDE_TYPES = ['today', 'upcoming', 'project', 'filter', 'label', 'notes', 'note', 'alerts'];
 
 /** Zo breed moet het venster minstens zijn (CSS-pixels) voor twee kolommen naast elkaar; smaller is er één kolom. */
 export const SPLIT_MIN_WIDTH = 1100;
@@ -20,7 +20,7 @@ const ID = /^[A-Za-z0-9_:-]{1,80}$/;
 export function canShowBeside(route) {
   if (!route || typeof route !== 'object' || !SIDE_TYPES.includes(route.type)) return false;
   if (route.type === 'today' || route.type === 'upcoming') return true;
-  if (route.type === 'notes') return route.id === undefined || route.id === null || route.id === '' || ID.test(String(route.id));
+  if (route.type === 'notes' || route.type === 'alerts') return route.id === undefined || route.id === null || route.id === '' || ID.test(String(route.id));
   return typeof route.id === 'string' && ID.test(route.id);
 }
 

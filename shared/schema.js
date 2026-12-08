@@ -15,9 +15,10 @@ import { viewOptionsCheck } from './viewOptions.js';
 import { dayOrderCheck } from './dayOrder.js';
 import { generalCheck } from './general.js';
 import { NOTE_BACKGROUNDS, NOTE_REPEATS, isNoteFileMime, notePrefsCheck, noteRemindCheck } from './notes.js';
+import { ALERT_LIMITS, alertAtCheck, alertDoneCheck, alertRepeatCheck, alertUntilCheck } from './alerts.js';
 
 /**
- * @typedef {'project' | 'section' | 'task' | 'label' | 'comment' | 'attachment' | 'reminder' | 'filter' | 'member' | 'settings' | 'place' | 'template' | 'note' | 'note_file' | 'note_share' | 'notification'} EntityName
+ * @typedef {'project' | 'section' | 'task' | 'label' | 'comment' | 'attachment' | 'reminder' | 'filter' | 'member' | 'settings' | 'place' | 'template' | 'note' | 'note_file' | 'note_share' | 'alert' | 'notification'} EntityName
  * @typedef {{
  *   name: string,
  *   type: 'text' | 'int' | 'real' | 'bool' | 'json',
@@ -257,6 +258,25 @@ export const ENTITIES = {
       { name: 'size', type: 'int', required: true, min: 0, max: 2 ** 40 },
       { name: 'mime', type: 'text', required: true, maxLen: 255, check: (v) => (isNoteFileMime(v) ? null : 'alleen een afbeelding of geluid') },
       { name: 'sha256', type: 'text', required: true, maxLen: 64, check: (v) => (/^[0-9a-f]{64}$/.test(v) ? null : 'moet 64 hexadecimale tekens zijn') },
+      owner(),
+    ],
+  },
+  // Een losse herinnering van één gebruiker (privé; SPEC 5r, shared/alerts.js): geen taak om af te vinken, maar een melding op een
+  // tijdstip, eenmalig of herhaald. `at` is de eerste keer (het begin van de herhaling), zwevend zoals de datum van een taak; `until`
+  // sluit een herhaling af (tot en met die dag); `skip_until` slaat de keren vóór dat moment over (Overslaan); `done_at` is Klaar.
+  alert: {
+    name: 'alert', table: 'alerts', resource: 'alerts',
+    cols: [
+      { name: 'title', type: 'text', default: '', maxLen: ALERT_LIMITS.title },
+      { name: 'description', type: 'text', default: '', maxLen: ALERT_LIMITS.description },
+      { name: 'at', type: 'text', required: true, maxLen: 16, check: alertAtCheck },
+      { name: 'repeat', type: 'json', nullable: true, default: null, check: alertRepeatCheck },
+      { name: 'until', type: 'text', nullable: true, default: null, maxLen: 10, check: alertUntilCheck },
+      // een vooraankondiging: zoveel minuten vóór elke keer nog een melding
+      { name: 'advance', type: 'int', nullable: true, default: null, min: 1, max: ALERT_LIMITS.advance },
+      { name: 'skip_until', type: 'text', nullable: true, default: null, maxLen: 16, check: alertAtCheck },
+      { name: 'done_at', type: 'text', nullable: true, default: null, maxLen: 40, check: alertDoneCheck },
+      { name: 'labels', type: 'json', default: [], check: idList },
       owner(),
     ],
   },

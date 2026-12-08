@@ -21,9 +21,9 @@ export function actionUrl(action, { taskId, reminderId = null, moment = null, du
   return `tickory://${action}?${q}`;
 }
 
-/** Wat een tik op de melding opent: een taak, een notitie, een melding bij samenwerken of een vast overzicht (Vandaag). */
-export function openUrl({ task = null, note = null, notification = null, view = null }) {
-  const [key, value] = note ? ['note', note] : notification ? ['notification', notification] : view ? ['view', view] : ['task', task];
+/** Wat een tik op de melding opent: een taak, een notitie, een losse herinnering, een melding bij samenwerken of een vast overzicht (Vandaag). */
+export function openUrl({ task = null, note = null, alert = null, notification = null, view = null }) {
+  const [key, value] = note ? ['note', note] : alert ? ['alert', alert] : notification ? ['notification', notification] : view ? ['view', view] : ['task', task];
   return `tickory://open?${new URLSearchParams({ [key]: value })}`;
 }
 
@@ -43,6 +43,8 @@ export function parseActionUrl(url) {
     // een notitie, een melding bij samenwerken of een overzicht in plaats van een taak
     const note = u.searchParams.get('note');
     if (note !== null) return ID.test(note) ? { action, noteId: note } : null;
+    const alert = u.searchParams.get('alert');
+    if (alert !== null) return ID.test(alert) ? { action, alertId: alert } : null;
     const notification = u.searchParams.get('notification');
     if (notification !== null) return ID.test(notification) ? { action, notificationId: notification } : null;
     const view = u.searchParams.get('view');
@@ -82,6 +84,17 @@ export function noteToastXml({ title, time, noteId, t }) {
   const open = openUrl({ note: noteId });
   return `<toast activationType="protocol" launch="${esc(open)}" scenario="reminder">`
     + `<visual><binding template="ToastGeneric"><text>${esc(title)}</text><text>${esc(time ? `${t('reminder')} · ${time}` : t('reminder'))}</text></binding></visual>`
+    + `<actions><action content="${esc(t('open'))}" activationType="protocol" arguments="${esc(open)}"/></actions></toast>`;
+}
+
+/**
+ * Een losse herinnering als melding van Windows (als de pop-up uit staat): blijft staan tot je reageert (scenario reminder), met
+ * Openen (de herinnering in de app). Sluimeren en Klaar staan in de pop-up en in de app.
+ */
+export function alertToastXml({ title, lines = [], alertId, t }) {
+  const open = openUrl({ alert: alertId });
+  return `<toast activationType="protocol" launch="${esc(open)}" scenario="reminder">`
+    + `<visual><binding template="ToastGeneric"><text>${esc(title)}</text>${lines.slice(0, 2).map((l) => `<text>${esc(l)}</text>`).join('')}</binding></visual>`
     + `<actions><action content="${esc(t('open'))}" activationType="protocol" arguments="${esc(open)}"/></actions></toast>`;
 }
 

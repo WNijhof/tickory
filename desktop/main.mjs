@@ -15,17 +15,19 @@ import { randomUUID } from 'node:crypto';
 import { existsSync, readFileSync, writeFileSync, mkdirSync, rmSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { DEFAULTS, addSnooze, loadSettings, markShown, normalizeShortcut, removeSnooze, settingsOf } from './lib/settings.mjs';
+import { DEFAULTS, addAlertSnooze, addSnooze, loadSettings, markShown, normalizeShortcut, removeAlertSnooze, removeSnooze, settingsOf } from './lib/settings.mjs';
 import { normalizeServer, sameOrigin } from './lib/server.mjs';
-import { overviewText, planNoteReminders, planOverviews, planReminders, planSnoozes, snoozeMs, todayItems } from './lib/reminderPlan.mjs';
+import { accountZone, overviewText, planAlertReminders, planAlertSnoozes, planNoteReminders, planOverviews, planReminders, planSnoozes, snoozeMs, todayItems } from './lib/reminderPlan.mjs';
 import { activityText, decideInbox, inboxSnapshot } from './lib/inboxPlan.mjs';
-import { RESOURCES, mergeSync, needsFull } from './lib/syncCache.mjs';
+import { OLD_SERVER_RESOURCES, RESOURCES, mergeSync, needsFull } from './lib/syncCache.mjs';
 import { appMenu, trayMenu } from './lib/menuModel.mjs';
 import { feedUrl, installNow, resumeHidden, updateTarget } from './lib/appUpdate.mjs';
-import { langOf, translator } from './lib/i18n.mjs';
-import { infoToastXml, noteToastXml, openUrl, parseActionUrl, reminderToastXml } from './lib/toast.mjs';
+import { KEYS, langOf, template, translator } from './lib/i18n.mjs';
+import { alertToastXml, infoToastXml, noteToastXml, openUrl, parseActionUrl, reminderToastXml } from './lib/toast.mjs';
 import { ACCENTS, BACKGROUND, appearanceOf, appearanceOrDefault, fromWeb, sameAppearance } from './lib/appearance.mjs';
+import { popupView, skipTarget, skipUntilFor, snoozeChoices, whenText } from './lib/alertPopup.mjs';
 import { epochToFloating } from './shared/reminders.js';
+import { durationText, nextAlertAt } from './shared/alerts.js';
 import { listenForChanges } from './shared/events.js';
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -531,12 +533,14 @@ function registerShortcuts() {
 
 // ---------- herinneringen ----------
 
-async function api(path, body) {
+/** Een verzoek aan de server; `info.status` krijgt de HTTP-status (om een 400 van een oudere server te herkennen). */
+async function api(path, body, info = null) {
   if (!settings.server || !token) return null;
   const used = token;
   const res = await fetch(`${settings.server}${path}`, {
     method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${used}`, 'X-Client-Id': CLIENT_ID }, body: JSON.stringify(body), signal: AbortSignal.timeout(30_000),
   });
+  if (info) info.status = res.status;
   // alleen afmelden als dit token nog geldt: intussen opnieuw ingelogd (een nieuw token) laat de nieuwe aanmelding staan
   if (res.status === 401) { if (token === used) setSession(''); return null; }
   return res.ok ? res.json() : null;
@@ -558,7 +562,11 @@ async function refreshReminders({ full = false } = {}) {
     try {
       const used = token;
       const whole = needsFull(syncData, lastFullAt, Date.now(), full);
-      const data = await api('/api/v1/sync', { sync_token: whole ? '*' : syncData.sync_token, resource_types: RESOURCES });
+      const body = (types) => ({ sync_token: whole ? '*' : syncData.sync_token, resource_types: types });
+      const info = {};
+      let data = await api('/api/v1/sync', body(RESOURCES), info);
+      // een server van vóór 0.14 kent "alerts" niet en weigert dan het hele verzoek: dan zonder, zodat de rest gewoon werkt
+      if (!data && info.status === 400 && token === used) data = await api('/api/v1/sync', body(OLD_SERVER_RESOURCES));
       if (!data || token !== used) return; // intussen afgemeld of als iemand anders aangemeld: dit antwoord hoort er niet meer bij
       const next = mergeSync(whole ? null : syncData, data);
       if (!next) return;
@@ -567,6 +575,7 @@ async function refreshReminders({ full = false } = {}) {
       schedule();
       refreshMenus();
       showActivity();
+      updateAlertWindow(); // een herinnering in de pop-up kan intussen gewijzigd zijn
     } catch { /* geen verbinding: de oude planning blijft staan, de volgende ronde probeert het opnieuw */ }
   })();
   try {
@@ -609,6 +618,7 @@ function schedule() {
   const plan = [
     ...planReminders(syncData, now, settings.shown), ...planSnoozes(syncData, settings.snoozes, now),
     ...planNoteReminders(syncData, now, settings.shown), ...planOverviews(syncData, now, settings.shown),
+    ...planAlertReminders(syncData, now, settings.shown), ...planAlertSnoozes(syncData, settings.alertSnoozes, now),
   ];
   for (const r of plan) {
     const wait = Math.max(0, r.at - now);
@@ -659,6 +669,7 @@ function devNote(entry) {
 
 function fire(r) {
   timers.delete(r.key);
+  if (r.kind === 'alert') return fireAlert(r);
   if (r.snoozeId) saveSettings(removeSnooze(settings, r.snoozeId)); // een uitstel gaat één keer af
   else if (settings.shown.includes(r.key)) return;
   else saveSettings(markShown(settings, r.key));
@@ -689,6 +700,244 @@ function note(text) {
   if (Notification.isSupported()) new Notification({ title: 'Tickory', body: text, silent: true }).show();
 }
 
+// ---------- losse herinneringen: de pop-up (zie lib/alertPopup.mjs en pages/alert.*) ----------
+
+/**
+ * De meldingen in de pop-up, de nieuwste eerst ("1 van 2"). Zoals in de Android-app en een herinneringen-app: een
+ * herinnering komt over al je vensters heen, met geluid, en blijft staan tot je Sluiten of Sluimeren kiest.
+ */
+const alertQueue = [];
+let alertWin = null;
+let alertSeq = 0;
+const ALERT_WIDTH = 440;
+
+const nowFloating = () => epochToFloating(Date.now(), accountZone(syncData));
+
+/** Een losse herinnering gaat af: de pop-up bovenop alle vensters, of (als die uit staat) een melding van Windows. */
+function fireAlert(r) {
+  if (r.snoozeId) saveSettings(removeAlertSnooze(settings, r.snoozeId)); // een sluimer gaat één keer af
+  else if (settings.shown.includes(r.key)) return undefined;
+  else saveSettings(markShown(settings, r.key));
+  const alert = syncData?.alerts?.find((a) => a.id === r.alertId);
+  if (!alert || alert.done_at) return undefined; // intussen verwijderd of afgerond (de planning was van daarvoor)
+  const item = { key: r.key, alertId: r.alertId, advance: r.advance === true, title: r.title, moment: r.moment, occurrence: r.occurrence };
+  if (DEV_SHOT) devNote({ kind: 'alert', key: r.key, title: r.title, advance: item.advance, popup: settings.alertPopup });
+  if (settings.alertPopup) return pushAlert(item);
+  const view = popupView(item, syncData, nowFloating(), lang, t);
+  const lines = [view.header, view.when].filter(Boolean);
+  const xml = alertToastXml({ title: view.title, lines, alertId: r.alertId, t });
+  if (DEV_SHOT) return devNote({ kind: 'alert-toast', title: view.title, lines, xml });
+  toast({ xml, title: view.title, body: lines.join('\n'), onClick: () => showMain(`#alert=${r.alertId}`) });
+  return undefined;
+}
+
+/** Een melding bovenop de pop-up zetten (dezelfde melding van dezelfde herinnering vervangt de oude) en de pop-up tonen. */
+function pushAlert(item) {
+  const i = alertQueue.findIndex((x) => x.alertId === item.alertId && x.advance === item.advance && !x.test);
+  if (i >= 0 && !item.test) alertQueue.splice(i, 1);
+  alertQueue.unshift(item);
+  showAlertWindow();
+}
+
+/** Wat de pagina krijgt: een volgnummer (een oudere stand tekent nooit over een nieuwere), of er net een bij kwam (geluid), en de meldingen. */
+function alertPayload(fresh = false) {
+  const now = nowFloating();
+  return { seq: ++alertSeq, fresh, items: alertQueue.map((x) => ({ ...popupView(x, syncData, now, lang, t), test: x.test === true })) };
+}
+
+/** Na nieuwe gegevens: de pop-up bijwerken (een titel of herhaling kan intussen veranderd zijn). */
+function updateAlertWindow() {
+  if (alertWin && !alertWin.isDestroyed() && alertQueue.length > 0) alertWin.webContents.send('alert:update', alertPayload(false));
+}
+
+function showAlertWindow() {
+  if (alertWin && !alertWin.isDestroyed()) {
+    alertWin.webContents.send('alert:update', alertPayload(true));
+    presentAlert();
+    return;
+  }
+  // midden op het scherm waar de muis is, iets boven het midden
+  const area = screen.getDisplayNearestPoint(screen.getCursorScreenPoint()).workArea;
+  const height = 380;
+  alertWin = new BrowserWindow({
+    width: ALERT_WIDTH, height, useContentSize: true,
+    x: Math.round(area.x + (area.width - ALERT_WIDTH) / 2), y: Math.round(area.y + Math.max(20, (area.height - height) / 3)),
+    frame: false, resizable: false, minimizable: false, maximizable: false, fullscreenable: false, alwaysOnTop: true,
+    show: false, icon: icon(), title: t('alertHeader'), backgroundColor: windowBg(),
+    webPreferences: { ...webPreferences(join(here, 'pages', 'alert-preload.cjs')), spellcheck: false, autoplayPolicy: 'no-user-gesture-required' },
+  });
+  const win = alertWin;
+  // boven alles, ook boven een venster op volledig scherm
+  win.setAlwaysOnTop(true, 'screen-saver');
+  win.removeMenu();
+  if (DEV_SHOT) win.webContents.setAudioMuted(true); // de rooktest maakt geen geluid
+  win.loadFile(join(here, 'pages', 'alert.html'));
+  win.once('ready-to-show', presentAlert);
+  // dicht via Alt+F4: dan zijn de meldingen gezien
+  win.on('closed', () => {
+    if (alertWin === win) {
+      alertWin = null;
+      alertQueue.length = 0;
+    }
+  });
+  win.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
+  win.webContents.on('will-navigate', (event) => event.preventDefault());
+}
+
+/**
+ * De pop-up tonen zonder het toetsenbord over te nemen (wat je aan het typen was, komt niet in de pop-up terecht), bovenop alles, en
+ * knipperend op de taakbalk. In de rooktest buiten beeld.
+ */
+function presentAlert() {
+  const win = alertWin;
+  if (!win || win.isDestroyed()) return;
+  if (DEV_SHOT) {
+    win.setSkipTaskbar(true);
+    win.setPosition(-6000, -6000);
+    win.showInactive();
+    return;
+  }
+  if (!win.isVisible()) win.showInactive();
+  win.setAlwaysOnTop(true, 'screen-saver');
+  win.moveTop();
+  win.flashFrame(true);
+}
+
+function closeAlertWindow() {
+  alertQueue.length = 0;
+  const win = alertWin;
+  alertWin = null;
+  if (win && !win.isDestroyed()) win.destroy();
+}
+
+/** Deze melding is afgehandeld (met `all`: alle meldingen van deze herinnering): de volgende, of de pop-up dicht. */
+function finishAlert(item, all = false) {
+  for (let i = alertQueue.length - 1; i >= 0; i -= 1) {
+    if (alertQueue[i] === item || (all && alertQueue[i].alertId === item.alertId)) alertQueue.splice(i, 1);
+  }
+  if (alertQueue.length > 0) {
+    updateAlertWindow();
+  } else {
+    // even wachten: het antwoord op de knop moet de pagina nog bereiken
+    setTimeout(() => { if (alertQueue.length === 0) closeAlertWindow(); }, 50);
+  }
+  return { ok: true };
+}
+
+/** Een wijziging aan een herinnering naar de server (Volgende overslaan, Afronden, Verwijderen); true als het gelukt is. */
+async function alertCommand(type, args) {
+  const uuid = `tickory-d-${randomUUID().replace(/-/g, '').slice(0, 24)}`;
+  try {
+    const res = await api('/api/v1/sync', { sync_token: '*', resource_types: ['settings'], commands: [{ type, uuid, args }] });
+    return res?.sync_status?.[uuid] === 'ok';
+  } catch {
+    return false;
+  }
+}
+
+/** Een knop in de pop-up. Geeft { ok } of { ok: false, error } (de pop-up blijft dan staan, met de reden). */
+async function alertAct(item, req) {
+  if (req.action === 'dismiss') return finishAlert(item);
+  if (req.action === 'open') {
+    finishAlert(item);
+    showMain(item.test ? null : `#alert=${item.alertId}`);
+    return { ok: true };
+  }
+  const today = nowFloating().slice(0, 10);
+  const title = item.title || t('alertHeader');
+  if (req.action === 'snooze') {
+    const now = Date.now();
+    const at = Number.isInteger(req.minutes) && req.minutes > 0 && req.minutes <= 7 * 1440 ? now + req.minutes * 60_000 : req.at;
+    if (!Number.isFinite(at) || at <= now + 30_000 || at > now + 366 * 86_400_000) return { ok: false, error: t('alertTimePast') };
+    if (!item.test) {
+      const id = `a${randomUUID().replace(/-/g, '').slice(0, 24)}`;
+      saveSettings(addAlertSnooze(settings, { id, alertId: item.alertId, advance: item.advance, occurrence: item.occurrence, at }));
+      schedule();
+    }
+    note(t('alertSnoozedNote', { when: whenText(epochToFloating(at, accountZone(syncData)), today, lang), title }));
+    return finishAlert(item);
+  }
+  if (!['skip', 'complete', 'delete'].includes(req.action)) return { ok: false };
+  if (item.test) return finishAlert(item);
+  const alert = syncData?.alerts?.find((a) => a.id === item.alertId);
+  if (!alert) return { ok: false, error: t('alertGone') };
+  let command;
+  let change;
+  let message;
+  if (req.action === 'skip') {
+    const target = skipTarget(alert, item);
+    const skipUntil = target ? skipUntilFor(target) : null;
+    if (!skipUntil) return { ok: false, error: t('alertFailed') };
+    command = ['alert_update', { id: alert.id, skip_until: skipUntil }];
+    change = (a) => ({ ...a, skip_until: skipUntil });
+    const next = nextAlertAt({ ...alert, skip_until: skipUntil }, skipUntil);
+    message = next ? t('alertSkipped', { when: whenText(next, today, lang) }) : t('alertDone', { title });
+  } else if (req.action === 'complete') {
+    const doneAt = new Date().toISOString();
+    command = ['alert_update', { id: alert.id, done_at: doneAt }];
+    change = (a) => ({ ...a, done_at: doneAt });
+    message = t('alertDone', { title });
+  } else {
+    command = ['alert_delete', { id: alert.id }];
+    change = () => null;
+    message = t('alertDeleted', { title });
+  }
+  if (!(await alertCommand(...command))) return { ok: false, error: t('alertFailed') };
+  // meteen zo plannen (ook de andere keren van deze herinnering); de verversing hieronder haalt de stand van de server
+  if (syncData) {
+    syncData = { ...syncData, alerts: syncData.alerts.map((a) => (a.id === alert.id ? change(a) : a)).filter(Boolean) };
+    schedule();
+  }
+  for (const w of webWindows()) w.webContents.send('desktop:sync');
+  finishAlert(item, req.action !== 'skip');
+  note(message);
+  refreshReminders();
+  return { ok: true };
+}
+
+ipcMain.handle('alert:load', (event) => {
+  if (!alertWin || event.sender !== alertWin.webContents) return null;
+  const choices = snoozeChoices(Math.round(snoozeMs(syncData) / 60_000));
+  return {
+    lang,
+    // de sjablonen: de pagina vult {i}, {n} en {duration} zelf in
+    texts: Object.fromEntries(KEYS.filter((k) => k.startsWith('alert')).map((k) => [k, template(lang, k)])),
+    accent: appearanceOrDefault(settings.appearance).accent,
+    snooze: {
+      standard: choices.standard, standardText: durationText(choices.standard, lang),
+      others: choices.others.map((m) => ({ minutes: m, text: durationText(m, lang) })),
+    },
+    ...alertPayload(true),
+  };
+});
+ipcMain.handle('alert:act', async (event, req) => {
+  if (!alertWin || event.sender !== alertWin.webContents || !req || typeof req !== 'object') return { ok: false };
+  const item = alertQueue.find((x) => x.key === req.key);
+  if (!item) return { ok: false };
+  return alertAct(item, req);
+});
+// de pagina zegt hoe hoog de kaart is: het venster past zich aan, binnen het scherm
+ipcMain.on('alert:resize', (event, height) => {
+  const win = alertWin;
+  if (!win || win.isDestroyed() || event.sender !== win.webContents || !Number.isFinite(height) || height <= 0) return;
+  const area = screen.getDisplayMatching(win.getBounds()).workArea;
+  const h = Math.max(160, Math.min(Math.round(height), area.height - 40));
+  const [w, now] = win.getContentSize();
+  if (now === h && w === ALERT_WIDTH) return;
+  // altijd de vaste breedte (niet de gemeten): buiten beeld (de rooktest) meldt Windows een iets andere maat, die zou zich opstapelen
+  win.setContentSize(ALERT_WIDTH, h);
+  if (DEV_SHOT) return;
+  const b = win.getBounds();
+  if (b.y + b.height > area.y + area.height) win.setPosition(b.x, Math.max(area.y, area.y + area.height - b.height - 20));
+});
+
+/** Instellingen › Meldingen in de web-app: zo ziet de pop-up eruit (met geluid), zonder dat er iets wordt gepland. */
+function testAlert() {
+  const moment = nowFloating();
+  pushAlert({ key: `test|${randomUUID()}`, alertId: 'test', advance: false, title: t('alertTestTitle'), description: t('alertTestBody'), moment, occurrence: moment, test: true });
+  return true;
+}
+
 /** Instellingen › Meldingen in de web-app: een testmelding, zoals een herinnering binnenkomt. */
 function testNotification() {
   const title = t('testTitle');
@@ -709,6 +958,7 @@ async function handleAction(url) {
     // de web-app zet een melding bij samenwerken op gelezen en opent wat erbij hoort (client/ui/inbox.js)
     if (a.notificationId) return showMain(`#notification=${a.notificationId}`);
     if (a.noteId) return showMain(`#note=${a.noteId}`);
+    if (a.alertId) return showMain(`#alert=${a.alertId}`);
     if (a.view) return showMain(`#view=${a.view}`);
     return showMain(`#task=${a.taskId}`);
   }
@@ -754,6 +1004,7 @@ function setSession(next) {
     lastFullAt = 0;
     for (const n of activityShown.values()) n.close();
     activityShown.clear();
+    closeAlertWindow(); // de pop-up hoort bij de vorige aanmelding
     startLive();
   }
   if (!token) {
@@ -969,8 +1220,15 @@ let webSettingsReady = false;
 ipcMain.on('desktop:settings-ready', (event) => { if (event.sender === main?.webContents) webSettingsReady = true; });
 ipcMain.handle('desktop:get-settings', (event) => (fromServer(event) ? {
   shortcuts: settings.shortcuts, openAtLogin: settings.openAtLogin, startMinimized: settings.startMinimized, stayInTray: settings.stayInTray,
-  server: settings.server, version: app.getVersion(),
+  server: settings.server, version: app.getVersion(), alertPopup: settings.alertPopup,
 } : null));
+// Instellingen › Meldingen: losse herinneringen als pop-up bovenop alle vensters (of als melding van Windows), en een test-pop-up
+ipcMain.handle('desktop:set-alert-popup', (event, on) => {
+  if (!fromServer(event)) return { ok: false };
+  saveSettings({ ...settings, alertPopup: on === true });
+  return { ok: true };
+});
+ipcMain.handle('desktop:test-alert', (event) => (fromServer(event) ? { ok: testAlert() } : { ok: false }));
 ipcMain.handle('desktop:save-settings', (event, changes) => (fromServer(event) ? savePrefs(changes ?? {}) : { ok: false, error: 'forbidden' }));
 ipcMain.on('desktop:change-server', (event) => { if (fromServer(event)) openPages('setup'); });
 // Instellingen › Meldingen in de web-app: een testmelding, en de meldingen van Windows zelf (aan/uit, Niet storen)
@@ -1170,6 +1428,124 @@ async function smokeShots(dir) {
       inbox: settings.inbox, shown: settings.shown,
       plan: syncData ? [...planNoteReminders(syncData, now, settings.shown), ...planOverviews(syncData, now, settings.shown)].map((r) => r.key) : null,
     }, null, 1));
+  }
+  // De pop-up van losse herinneringen (TICKORY_DESKTOP_ALERT=1): de test zette op de server een paar herinneringen die zo afgaan. Wacht
+  // tot er twee in de pop-up staan, maakt schermafdrukken en drukt op de knoppen zoals iemand dat zou doen: de bovenste sluimeren, de
+  // volgende overslaan (een herhaling) of sluiten, de keer die daarna komt verwijderen, en tot slot de test-pop-up. Alles in alert.json.
+  if (process.env.TICKORY_DESKTOP_ALERT) {
+    const log = [];
+    const until = async (check, ms) => {
+      const end = Date.now() + ms;
+      while (Date.now() < end) {
+        if (check()) return true;
+        await wait(250);
+      }
+      return false;
+    };
+    const page = (code) => alertWin?.webContents.executeJavaScript(code);
+    const read = async (what) => {
+      const view = await page(`(() => { const v = (id) => { const e = document.getElementById(id); return e && !e.hidden ? e.textContent : null; }; return {
+        header: v('alert-header'), counter: v('alert-counter'), title: v('alert-title'), when: v('alert-when'), description: v('alert-description'),
+        repeat: v('alert-repeat'), next: v('alert-next'), labels: v('alert-labels'), status: v('alert-status'), more: !document.getElementById('alert-more').hidden,
+        menu: [...document.querySelectorAll('#alert-menu button')].filter((b) => !b.hidden).map((b) => b.textContent),
+        actions: [...document.querySelectorAll('#alert-actions button')].map((b) => b.textContent),
+        snooze: [...document.querySelectorAll('#alert-snooze-panel button')].map((b) => b.textContent),
+        height: Math.round(document.getElementById('card').getBoundingClientRect().height) }; })()`).catch(() => null);
+      log.push({ what, queue: alertQueue.map((x) => x.key), view, size: alertWin && !alertWin.isDestroyed() ? alertWin.getContentSize() : null });
+      return view;
+    };
+    // een schermafdruk van een venster buiten beeld lukt soms niet meteen (UnknownVizError): opnieuw proberen, en anders verder
+    const shot = async (name) => {
+      for (let i = 0; i < 3; i += 1) {
+        if (!alertWin || alertWin.isDestroyed()) return;
+        try {
+          alertWin.webContents.invalidate();
+          await wait(300);
+          writeFileSync(join(dir, `${name}.png`), (await alertWin.webContents.capturePage()).toPNG());
+          return;
+        } catch (e) {
+          log.push({ what: `schermafdruk ${name} mislukt`, error: String(e) });
+        }
+      }
+    };
+    const click = async (selector) => { await page(`document.querySelector(${JSON.stringify(selector)}).click(); true`); await wait(700); };
+    try {
+    const arrived = await until(() => alertQueue.length >= 2 && alertWin && !alertWin.webContents.isLoading(), Number(process.env.TICKORY_DESKTOP_ALERT_WAIT ?? 150_000));
+    log.push({ what: 'twee afgegaan', arrived, alwaysOnTop: alertWin?.isAlwaysOnTop() ?? null, frame: alertWin ? alertWin.getBounds() : null });
+    if (arrived) {
+      await wait(1200);
+      await read('eerste');
+      await shot('alert-1');
+      // daarna elke pop-up op titel: overslaan (Planten), afronden (Stretchen), de vooraankondiging met het menu sluiten en de keer zelf
+      // verwijderen (Vergadering); tot alles gedaan is
+      const handled = new Set();
+      const server = () => syncData?.alerts?.map((a) => ({ title: a.title, skip_until: a.skip_until, done_at: a.done_at, deleted: a.is_deleted === true }));
+      for (let round = 0; round < 10 && handled.size < 5; round += 1) {
+        if (!await until(() => alertQueue.length >= 1 && alertWin && !alertWin.webContents.isLoading(), Number(process.env.TICKORY_DESKTOP_ALERT_WAIT ?? 150_000))) break;
+        await wait(1200);
+        const view = await read(`pop-up ${round + 2}`);
+        const title = view?.title ?? '';
+        const advance = (view?.header ?? '').startsWith('Vooraankondiging');
+        if (title === 'Pil innemen' && !handled.has('snooze')) {
+          await click('#alert-snooze');
+          await read('sluimeren open');
+          await shot('alert-snooze');
+          await click('#snooze-grid button[data-minutes="5"]');
+          log.push({ what: 'na 5 minuten sluimeren', alertSnoozes: settings.alertSnoozes });
+          handled.add('snooze');
+        } else if (title === 'Planten water geven') {
+          await click('#alert-more');
+          await click('#menu-skip');
+          await read('vraag overslaan');
+          await shot('alert-confirm');
+          await click('#confirm-ok');
+          await wait(2500);
+          log.push({ what: 'overgeslagen', server: server() });
+          handled.add('skip');
+        } else if (title === 'Stretchen') {
+          await click('#alert-more');
+          await click('#menu-complete');
+          await read('vraag afronden');
+          await click('#confirm-ok');
+          await wait(2500);
+          log.push({ what: 'afgerond', server: server() });
+          handled.add('complete');
+        } else if (title === 'Vergadering' && advance) {
+          await shot('alert-2');
+          await click('#alert-more');
+          await read('menu');
+          await shot('alert-menu');
+          await click('#alert-dismiss');
+          handled.add('advance');
+        } else if (title === 'Vergadering') {
+          await shot('alert-3');
+          await click('#alert-more');
+          await click('#menu-delete');
+          await read('vraag verwijderen');
+          await click('#confirm-ok');
+          await wait(2500);
+          log.push({ what: 'verwijderd', open: Boolean(alertWin), server: server() });
+          handled.add('delete');
+        } else {
+          await click('#alert-dismiss');
+        }
+      }
+      log.push({ what: 'klaar', handled: [...handled], queue: alertQueue.map((x) => x.key), open: Boolean(alertWin) });
+    }
+    // de test-pop-up uit Instellingen › Herinneringen
+    testAlert();
+    await until(() => alertWin && !alertWin.webContents.isLoading(), 10_000);
+    await wait(1500);
+    await read('test');
+    await shot('alert-test');
+    await click('#alert-dismiss');
+    await wait(500);
+    log.push({ what: 'test gesloten', open: Boolean(alertWin) });
+    } catch (e) {
+      log.push({ what: 'fout', error: String(e?.stack ?? e) });
+    } finally {
+      writeFileSync(join(dir, 'alert.json'), JSON.stringify(log, null, 1));
+    }
   }
   // een knop uit een melding nabootsen (tickory://complete?… of tickory://snooze?…), na even wachten (zodat een herinnering kan afgaan)
   const action = process.env.TICKORY_DESKTOP_ACTION;

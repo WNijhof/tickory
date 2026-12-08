@@ -1225,7 +1225,7 @@ if (wants('browser')) {
         await b.viewport(1280, 860);
         await openDemo();
         assert.equal(await evaluate(`document.querySelector('dialog[open]')`), null, 'er staat geen (inlog)venster open');
-        assert.deepEqual(await evaluate(`[...document.querySelectorAll('.nav-item .nav-label')].map((e) => e.textContent)`), ['Inbox', 'Vandaag', 'Aankomend', 'Voltooid', 'Meldingen', 'Notities', 'Huishouden', 'Huishouden', 'Vakantie Texel', 'Fietsroute', 'Buurtfeest', 'Familieweekend', 'Anna']);
+        assert.deepEqual(await evaluate(`[...document.querySelectorAll('.nav-item .nav-label')].map((e) => e.textContent)`), ['Inbox', 'Vandaag', 'Aankomend', 'Voltooid', 'Meldingen', 'Notities', 'Herinneringen', 'Huishouden', 'Huishouden', 'Vakantie Texel', 'Fietsroute', 'Buurtfeest', 'Familieweekend', 'Anna']);
         assert.equal(await evaluate(`document.getElementById('view-title').textContent`), 'Vandaag');
         assert.deepEqual(await evaluate(`[...document.querySelectorAll('.group-title')].map((e) => e.textContent.split(' · ')[0])`), ['Over tijd', 'Vandaag']);
         assert.ok((await titles()).length >= 5, 'te laat en vandaag samen minstens vijf taken');
@@ -1349,7 +1349,7 @@ if (wants('browser')) {
         await clickText('Verlaten', `[...document.querySelectorAll('dialog[open]')].at(-1)`);
         await viewTitle('Inbox');
         await waitFor(`await ${SYNCED}`, 'bijgewerkt');
-        assert.deepEqual(await evaluate(`[...document.querySelectorAll('.nav-item .nav-label')].map((e) => e.textContent)`), ['Inbox', 'Vandaag', 'Aankomend', 'Voltooid', 'Meldingen', 'Notities', 'Huishouden', 'Huishouden', 'Vakantie Texel', 'Fietsroute', 'Familieweekend', 'Anna']);
+        assert.deepEqual(await evaluate(`[...document.querySelectorAll('.nav-item .nav-label')].map((e) => e.textContent)`), ['Inbox', 'Vandaag', 'Aankomend', 'Voltooid', 'Meldingen', 'Notities', 'Herinneringen', 'Huishouden', 'Huishouden', 'Vakantie Texel', 'Fietsroute', 'Familieweekend', 'Anna']);
         assert.deepEqual(b.errors, []);
         assertClean('delen en verlaten');
       });
@@ -1576,6 +1576,37 @@ if (wants('browser')) {
         await submit('#task-dialog form');
         await waitFor(`!document.querySelector('dialog[open]')`, 'taakvenster gesloten');
         assertClean('plaatsen');
+      });
+
+      await check('demo: Herinneringen (los van taken): de voorbeelden, Afgelopen, een nieuwe maken met een snelle keuze en afronden; niets naar buiten', async () => {
+        b.reset();
+        const LAST = `[...document.querySelectorAll('dialog[open]')].at(-1)`;
+        const heads = () => evaluate<string[]>(`[...document.querySelectorAll('#content .alert-row .alert-headline')].map((e) => e.textContent)`);
+        await nav('Herinneringen');
+        await viewTitle('Herinneringen');
+        await waitFor(`document.querySelectorAll('#content .alert-row').length === 5`, 'de vijf geplande voorbeelden');
+        assert.deepEqual((await heads()).sort(), ['Fiets ophalen bij de reparateur', 'Huur overmaken', 'Kliko aan de straat zetten', 'Medicijnen innemen', 'Verjaardag van opa Kees']);
+        assert.ok((await evaluate<string>(`document.getElementById('content').textContent`)).includes('Elke week op di'), 'de herhaling in woorden');
+        await evaluate(`document.querySelector('[data-fk="alerts-tab:done"]').click()`);
+        await waitFor(`document.querySelectorAll('#content .alert-row').length === 1`, 'Afgelopen');
+        assert.deepEqual(await heads(), ['Parkeervergunning verlengen']);
+        await evaluate(`document.querySelector('[data-fk="alerts-tab:active"]').click()`);
+        await waitFor(`document.querySelectorAll('#content .alert-row').length === 5`, 'weer Gepland');
+        await evaluate(`document.querySelector('[data-fk="alerts-new"]').click()`);
+        await waitFor(`document.querySelector('dialog[open] [data-fk="alert-editor"]')`, 'het venster Nieuwe herinnering');
+        await typeInto('dialog[open] [data-fk="alert-title"]', 'Oven uitzetten');
+        await evaluate(`document.querySelector('dialog[open] [data-fk="alert-quick:in10"]').click()`);
+        await evaluate(`document.querySelector('dialog[open] [data-fk="alert-save"]').click()`);
+        await waitFor(`!document.querySelector('dialog[open]')`, 'het venster is dicht');
+        await waitFor(`document.querySelectorAll('#content .alert-row').length === 6`, 'de nieuwe herinnering in de lijst');
+        assert.equal(await evaluate(`document.querySelector('#content .alert-row .alert-headline').textContent`), 'Oven uitzetten', 'bovenaan: ze gaat het eerst af');
+        await evaluate(`document.querySelector('#content .alert-row [data-fk^="alert-more:"]').click()`);
+        await waitFor(`${LAST}?.querySelector('.menu')`, 'het menu Meer');
+        await clickText('Afronden', LAST);
+        await waitFor(`${LAST} && !${LAST}.querySelector('.menu') && [...${LAST}.querySelectorAll('button')].some((x) => x.textContent.trim() === 'Afronden')`, 'de vraag Afronden');
+        await clickText('Afronden', LAST);
+        await waitFor(`!document.querySelector('dialog[open]') && document.querySelectorAll('#content .alert-row').length === 5`, 'afgerond: weg uit Gepland');
+        assertClean('herinneringen');
       });
 
       await check('demo: sjablonen: een project uit een meegeleverd sjabloon (voorbeeld, startdatum, ongedaan maken), een project als sjabloon bewaren en er weer een project van maken, importeren van geplakte tekst; ook in het Engels', async () => {
@@ -2096,7 +2127,7 @@ if (wants('browser')) {
         await b.send('Page.reload');
         await waitFor(`document.body.classList.contains('ready') && await ${SYNCED}`, 'de demo is opnieuw gestart');
         assert.equal(await evaluate(`document.getElementById('view-title').textContent`), 'Vandaag', 'ook het laatst bekeken scherm is vergeten');
-        assert.deepEqual(await evaluate(`[...document.querySelectorAll('.nav-item .nav-label')].map((e) => e.textContent)`), ['Inbox', 'Vandaag', 'Aankomend', 'Voltooid', 'Meldingen', 'Notities', 'Huishouden', 'Huishouden', 'Vakantie Texel', 'Fietsroute', 'Buurtfeest', 'Familieweekend', 'Anna']);
+        assert.deepEqual(await evaluate(`[...document.querySelectorAll('.nav-item .nav-label')].map((e) => e.textContent)`), ['Inbox', 'Vandaag', 'Aankomend', 'Voltooid', 'Meldingen', 'Notities', 'Herinneringen', 'Huishouden', 'Huishouden', 'Vakantie Texel', 'Fietsroute', 'Buurtfeest', 'Familieweekend', 'Anna']);
         await nav('Huishouden');
         await viewTitle('Huishouden');
         const list = await titles();
@@ -2164,7 +2195,7 @@ if (wants('browser')) {
         const { seedText } = await import(pathToFileURL(join(SITE, 'demo', 'core', 'demoSeed.js')).href);
         const E = (text: string): string => seedText(text, 'en', true);
         assert.equal(await evaluate(`document.documentElement.lang`), 'en');
-        assert.deepEqual(await evaluate(`[...document.querySelectorAll('.nav-item .nav-label')].map((e) => e.textContent)`), ['Inbox', 'Today', 'Upcoming', 'Completed', 'Notifications', 'Notes', E('Huishouden'), E('Huishouden'), E('Vakantie Texel'), E('Fietsroute'), E('Buurtfeest'), E('Familieweekend'), 'Anna']);
+        assert.deepEqual(await evaluate(`[...document.querySelectorAll('.nav-item .nav-label')].map((e) => e.textContent)`), ['Inbox', 'Today', 'Upcoming', 'Completed', 'Notifications', 'Notes', 'Reminders', E('Huishouden'), E('Huishouden'), E('Vakantie Texel'), E('Fietsroute'), E('Buurtfeest'), E('Familieweekend'), 'Anna']);
         assert.equal(await evaluate(`document.getElementById('view-title').textContent`), 'Today');
         assert.equal(await evaluate(`document.querySelector('.demo-bar-long').textContent`), 'This is a demo: changes are not saved.');
         assert.equal(await evaluate(`document.querySelector('.demo-bar-link').href`), `${site.url}en/`, 'de link in de balk gaat naar de Engelse website');

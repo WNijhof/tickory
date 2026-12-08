@@ -372,6 +372,10 @@ function remove(state, e, args, now, userId) {
       for (const n of [...state.notes.values()]) {
         if (n.labels.includes(id)) patch(state, 'notes', n.id, { labels: n.labels.filter((l) => l !== id) }, now);
       }
+      // en uit losse herinneringen, zoals op de server
+      for (const a of [...state.alerts.values()]) {
+        if (a.labels.includes(id)) patch(state, 'alerts', a.id, { labels: a.labels.filter((l) => l !== id) }, now);
+      }
       break;
     default:
       state[e.resource].delete(id);

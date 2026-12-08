@@ -42,6 +42,18 @@
         android:maxSdkVersion="32" />
 
     <!--
+      Losse herinneringen (SPEC 5r) als in een herinneringen-app: de pop-up komt schermvullend in beeld, ook over het vergrendelscherm
+      (USE_FULL_SCREEN_INTENT; vanaf Android 14 door de gebruiker aan te zetten, de app wijst de weg), het scherm gaat aan (WAKE_LOCK)
+      en de app trilt kort bij Sluiten (VIBRATE). "Weergeven over andere apps" (SYSTEM_ALERT_WINDOW) is optioneel: daarmee komt de
+      pop-up ook naar voren als je de telefoon aan het gebruiken bent, in plaats van als melding bovenaan. De app vraagt het alleen
+      als je dat in de instellingen van Herinneringen kiest.
+    -->
+    <uses-permission android:name="android.permission.USE_FULL_SCREEN_INTENT" />
+    <uses-permission android:name="android.permission.WAKE_LOCK" />
+    <uses-permission android:name="android.permission.VIBRATE" />
+    <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
+
+    <!--
       Android 17 en nieuwer: zonder dit recht (dat de gebruiker moet toestaan, onder "Apparaten in de buurt") kan een
       app geen adressen op het eigen netwerk bereiken, dus ook geen server thuis op http://192.168.x.x. De app vraagt
       het alleen als het ingestelde serveradres op het eigen netwerk ligt. Oudere versies kennen dit recht niet en
@@ -367,6 +379,23 @@
           Het kleine venster van een taak over het startscherm (een tik op een taak in een widget): zoals "Taak toevoegen" een eigen taak
           (taskAffinity leeg), niet in de lijst met recente apps en alleen door de app zelf te openen.
         -->
+        <!--
+          De pop-up van een losse herinnering (reminders/AlertPopupActivity): over het vergrendelscherm, zet het scherm aan. Eén exemplaar
+          in een eigen taak (nieuwe herinneringen komen in dezelfde pop-up), niet in de lijst met recente apps.
+        -->
+        <activity
+            android:name=".reminders.AlertPopupActivity"
+            android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboard|keyboardHidden|navigation|uiMode"
+            android:excludeFromRecents="true"
+            android:exported="false"
+            android:label="@string/alert_title"
+            android:launchMode="singleInstance"
+            android:showWhenLocked="true"
+            android:taskAffinity="io.github.wnijhof.tickory.alert"
+            android:theme="@style/Theme.Tickory.AlertPopup"
+            android:turnScreenOn="true"
+            tools:targetApi="27" />
+
         <activity
             android:name=".widget.TaskPopupActivity"
             android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboard|keyboardHidden|navigation"

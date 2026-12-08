@@ -2,7 +2,7 @@ manifestVersion: 1
 id: tickory
 category: files
 name: Tickory
-version: "0.13.5"
+version: "0.14.0"
 tagline: Your own to-do list and notes, a free Todoist alternative
 description: >-
   Tickory is a to-do list and notes app you host yourself: for you, your family or a small team.
@@ -17,9 +17,9 @@ description: >-
 
   Sign in with the username "umbrel" and the password shown here; you create the other accounts in the app.
 releaseNotes: >-
-  Three fixes. Changing only the title of a note no longer puts back older text that another device saved in the
-  meantime. Complete in an old reminder no longer also ticks off the next occurrence of a recurring task. Two
-  devices ticking off the same "every!" occurrence count it once.
+  New: Reminders, separate from tasks, like a reminder app. A reminder goes off as a pop-up over everything (in the
+  Android app the screen turns on, also when locked; in the Windows desktop app on top of all windows), repeats every
+  hour, day, week, month or year, with an early warning, snooze, skip and finish.
 developer: WNijhof
 website: https://wnijhof.github.io/tickory/en/
 dependencies: []

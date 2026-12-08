@@ -1,0 +1,2 @@
+- New: Reminders, separate from tasks. A reminder goes off like an alarm clock: the screen turns on, also when the phone is locked, and it appears as a full-screen pop-up with sound.
+- Repeat every hour, day, week, month or year, with an early warning, snooze, skip and finish.

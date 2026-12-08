@@ -1,0 +1,67 @@
+<!--
+title: Losse herinneringen
+description: Herinneringen die op hun tijd afgaan, los van je taken: als pop-up over alles heen (op Android ook als je telefoon vergrendeld is, het scherm gaat aan), met herhalen, een vooraankondiging, sluimeren, overslaan en afronden.
+-->
+<h1>Losse herinneringen</h1>
+<p class="intro">Niet alles is een taak die je afvinkt. "Om 8 uur je pil", "dinsdagavond de kliko aan de straat", "over tien minuten de oven uit": in <x-ui k="alert.title"></x-ui> zet je herinneringen die op hun tijd afgaan, als pop-up over alles heen, en die bij een herhaling vanzelf terugkomen. Ze zijn alleen voor jou en staan op al je apparaten.</p>
+<p>Dit onderdeel werkt zoals een herinneringen-app: de herinnering zelf is het belangrijkste, niet een lijst om af te werken. Zoek je de herinneringen bij een taak? Die staan op de pagina <a href="herinneringen.html">Herinneringen</a>.</p>
+
+<h2 id="maken">Een herinnering maken</h2>
+<ul>
+  <li>Kies <x-ui k="alert.title"></x-ui> in de zijbalk (op een telefoon onder <x-ui k="bottomNav.browse"></x-ui>, of zet het als tabblad in de onderste balk) en dan <x-ui k="alert.new"></x-ui>. Op een telefoon maakt de ronde knop <strong>+</strong> in dit scherm een nieuwe herinnering.</li>
+  <li>Geef een <x-ui k="alert.titleLabel"></x-ui> en eventueel een <x-ui k="alert.descriptionLabel"></x-ui>: die staat ook in de pop-up.</li>
+  <li>Kies bij <x-ui k="alert.when"></x-ui> een datum en tijd, of een snelle keuze: <x-ui k="alert.quick.tenMinutes"></x-ui>, <x-ui k="alert.quick.hour"></x-ui>, <x-ui k="alert.quick.tonight"></x-ui>, <x-ui k="alert.quick.tomorrow"></x-ui> of <x-ui k="alert.quick.monday"></x-ui>. Een nieuwe herinnering begint op het volgende hele uur (of het uur daarna, als dat binnen een kwartier is).</li>
+  <li>Onderaan zie je de herhaling in woorden en <x-ui k="alert.nextTimes"></x-ui>, zodat je meteen ziet of het klopt. Een tijd die al voorbij is, wordt niet bewaard.</li>
+</ul>
+
+<h2 id="herhalen">Herhalen</h2>
+<p>Bij <x-ui k="alert.repeat"></x-ui> kies je hoe vaak de herinnering terugkomt. Met <x-ui k="alert.every"></x-ui> zet je er een getal bij, zoals elke 2 uur of elke 3 weken.</p>
+<ul>
+  <li><strong><x-ui k="alert.freq.hourly"></x-ui></strong>, eventueel alleen op gekozen dagen (bijvoorbeeld elk uur water drinken, alleen op werkdagen).</li>
+  <li><strong><x-ui k="alert.freq.daily"></x-ui></strong>.</li>
+  <li><strong><x-ui k="alert.freq.weekly"></x-ui></strong> op een of meer dagen, zoals maandag en donderdag.</li>
+  <li><strong><x-ui k="alert.freq.monthly"></x-ui></strong>: op dezelfde datum, op de eerste, tweede, derde, vierde of <x-ui k="alert.nth.last"></x-ui> weekdag (zoals de laatste vrijdag), of <x-ui k="alert.month.dates"></x-ui> (bijvoorbeeld de 1e en de 15e). Een datum die een maand niet heeft, zoals de 31e, slaat die maand over.</li>
+  <li><strong><x-ui k="alert.freq.yearly"></x-ui></strong>, voor een verjaardag.</li>
+</ul>
+<p>Met <x-ui k="alert.untilOn"></x-ui> stopt de herhaling na een datum.</p>
+
+<h2 id="vooraankondiging">Een vooraankondiging</h2>
+<p>Met <x-ui k="alert.advance"></x-ui> krijg je vóór elke keer nog een melding, van 5 minuten tot een week van tevoren. Handig voor een verjaardag (een week van tevoren een kaart sturen) of een afspraak (een kwartier van tevoren vertrekken).</p>
+
+<h2 id="afgaan">Als een herinnering afgaat</h2>
+<ul>
+  <li><strong>Android-app:</strong> het scherm gaat aan, ook als je telefoon vergrendeld is, en de herinnering komt als pop-up over het hele scherm, met het geluid van een wekker. Gebruik je je telefoon, dan komt ze over wat je aan het doen bent (als je <em>Weergeven vóór andere apps</em> toestaat) of als melding bovenaan. De melding is niet weg te vegen: kies <strong>Sluiten</strong> of <strong>Sluimeren</strong>.</li>
+  <li><strong>Desktop-app voor Windows:</strong> een pop-upvenster midden op je scherm, bovenop al je vensters (ook een film of presentatie op volledig scherm), met een kort geluid. Wat je aan het typen was, gaat gewoon door: klik op een knop om te kiezen. Meer herinneringen tegelijk staan op elkaar ("1 van 2").</li>
+  <li><strong>Browser:</strong> een melding die blijft staan tot je erop klikt. Zet meldingen aan onder Instellingen › <x-ui k="settings.reminders"></x-ui>, bij <x-ui k="notify.deviceTitle"></x-ui>.</li>
+</ul>
+<p>In de pop-up:</p>
+<ul>
+  <li><strong>Sluiten</strong>: gezien. Een herhaling komt de volgende keer gewoon terug.</li>
+  <li><strong>Sluimeren</strong>: over de gewone uitsteltijd (Instellingen › <x-ui k="settings.reminders"></x-ui>, <x-ui k="general.snooze"></x-ui>), een vaste keuze van 5 minuten tot een dag, of tot een tijd die je zelf kiest. Sluimeren geldt alleen op dat apparaat.</li>
+  <li><strong>Meer</strong>: de herinnering openen in Tickory, en bij een herhaling <x-ui k="alert.skip"></x-ui> en <x-ui k="alert.completeRepeat"></x-ui>; ook verwijderen.</li>
+</ul>
+<p>Onder Instellingen › <x-ui k="settings.reminders"></x-ui>, bij <x-ui k="notify.deviceTitle"></x-ui>, kies je per apparaat of herinneringen als pop-up komen of als gewone melding. Op Android staan daar ook het geluid blijven herhalen tot je reageert en knoppen naar de toestemmingen die de pop-up nodig heeft; in de desktop-app een knop om de pop-up te testen.</p>
+
+<h2 id="de-lijst">De lijst</h2>
+<ul>
+  <li><x-ui k="alert.scope.active"></x-ui> toont wat nog komt, in groepen (<x-ui k="alert.group.today"></x-ui>, <x-ui k="alert.group.tomorrow"></x-ui>, <x-ui k="alert.group.week"></x-ui>, <x-ui k="alert.group.later"></x-ui>), op volgorde van de volgende keer. Je ziet de tijd, de eerste regel van de beschrijving, de herhaling, de vooraankondiging en de labels.</li>
+  <li><x-ui k="alert.scope.done"></x-ui> toont wat niet meer terugkomt: een eenmalige herinnering die is afgegaan, een herhaling die voorbij haar einddatum is, en wat je hebt afgerond. Met <x-ui k="alert.reopen"></x-ui> zet je een afgeronde herinnering weer aan; is er geen volgende keer meer, dan kies je eerst een nieuw tijdstip.</li>
+  <li>Klik op een herinnering om haar te bewerken. Onder <x-ui k="alert.more"></x-ui> (de drie puntjes) staan <x-ui k="alert.skip"></x-ui>, <x-ui k="alert.complete"></x-ui>, <x-ui k="alert.reopen"></x-ui>, <x-ui k="alert.copy"></x-ui> en verwijderen. Overslaan en afronden maak je ongedaan in de melding onderin.</li>
+  <li>Zoek met het zoekveld in de titel, de beschrijving en de namen van labels.</li>
+  <li>Geef een herinnering een of meer van je labels. In de zijbalk staan je labels met herinneringen onder <x-ui k="alert.title"></x-ui>.</li>
+</ul>
+
+<h2 id="overslaan-en-afronden">Overslaan, afronden en wijzigen</h2>
+<ul>
+  <li><x-ui k="alert.skip"></x-ui> slaat één keer over; daarna gaat de herhaling gewoon verder.</li>
+  <li><x-ui k="alert.complete"></x-ui> stopt de herinnering helemaal: ze gaat niet meer af en staat onder <x-ui k="alert.scope.done"></x-ui>.</li>
+  <li>Overslaan, afronden, wijzigen en verwijderen gelden op al je apparaten. Verander je het tijdstip of de herhaling, dan begint de herinnering opnieuw: een overgeslagen keer of afronden vervalt.</li>
+</ul>
+
+<h2>Goed om te weten</h2>
+<ul>
+  <li>Een herinnering gaat af in je eigen tijdzone (Instellingen › <x-ui k="settings.reminders"></x-ui>, <x-ui k="notify.zoneTitle"></x-ui>).</li>
+  <li>Op Android en in de desktop-app gaat een herinnering ook zonder verbinding af: de app heeft ze al. In de browser komt de melding van je server.</li>
+  <li>De desktop-app laat herinneringen alleen zien terwijl Tickory draait (ook in het systeemvak). Staat het beeldscherm uit, dan gaat het niet vanzelf aan: de pop-up staat er als je terugkomt.</li>
+  <li>Je herinneringen zijn privé: niemand anders ziet ze, ook niet wie je projecten deelt.</li>
+</ul>

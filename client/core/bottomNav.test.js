@@ -64,6 +64,9 @@ test('de "+" voegt toe zoals de sneltoets q: in het project, vandaag in Vandaag,
   assert.deepEqual(at({ type: 'today' }), { due: 'today' });
   assert.deepEqual(at({ type: 'upcoming' }), {});
   assert.deepEqual(at({ type: 'filter', id: 'f-1' }), {});
+  assert.deepEqual(at({ type: 'alerts' }), { alert: true }, 'in Herinneringen: een nieuwe herinnering');
+  assert.deepEqual(at({ type: 'alerts', id: 'label:l-thuis' }), { alert: true });
+  assert.equal(at({ type: 'alerts', id: 'done' }), null, 'niet bij Afgelopen');
 });
 
 test('de "+" in een label vult het label al in; bij een label van een ander gewoon in de Inbox', () => {
@@ -131,5 +134,10 @@ test('een eigen balk (Instellingen › Algemeen): drie knoppen naar keuze met Bl
   assert.deepEqual(routeOfTab('inbox', INBOX), { type: 'project', id: INBOX });
   assert.equal(routeOfTab('inbox', null), null);
   assert.deepEqual(routeOfTab('notes', INBOX), { type: 'notes' });
+  assert.deepEqual(routeOfTab('alerts', INBOX), { type: 'alerts' });
+  const withAlerts = { inboxId: INBOX, tabs: tabsFor(['inbox', 'today', 'alerts', 'notes']) };
+  assert.equal(activeTab({ type: 'alerts' }, withAlerts), 'alerts');
+  assert.equal(activeTab({ type: 'alerts', id: 'done' }, withAlerts), 'alerts');
+  assert.equal(activeTab({ type: 'alerts' }, opts), 'browse', 'zonder eigen knop: bij Bladeren');
   assert.equal(routeOfTab('browse', INBOX), null);
 });

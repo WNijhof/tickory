@@ -68,8 +68,12 @@ object ReminderLogic {
     const val SHOWN_RETENTION_MS: Long = 7L * 24 * 60 * 60 * 1000
 
     fun replan(state: ReminderState, nowMs: Long, zone: ZoneId): PlanOutcome {
-        val plan = Planner.plan(state.snapshot.tasks, state.snapshot.reminders, nowMs, zone, state.shown.keys)
-        val (due, future) = plan.partition { it.triggerAtMs <= nowMs }
+        // de keren van de losse herinneringen telkens opnieuw vanuit hun regel (zie AlertReminders)
+        val now = java.time.Instant.ofEpochMilli(nowMs).atZone(zone).toLocalDateTime()
+        val (alertTasks, alertReminders) = AlertReminders.expand(state.snapshot.alerts, now)
+        val plan = Planner.plan(state.snapshot.tasks + alertTasks, state.snapshot.reminders + alertReminders, nowMs, zone, state.shown.keys)
+        val (missed, future) = plan.partition { it.triggerAtMs <= nowMs }
+        val due = latestPerAlert(missed)
         val scheduled = future.associateBy { it.reminderId }
 
         val snoozeDue = ArrayList<SnoozedReminder>()
@@ -84,7 +88,7 @@ object ReminderLogic {
         }
 
         val shown = HashMap(state.shown)
-        for (p in due) shown[p.key] = p.triggerAtMs
+        for (p in missed) shown[p.key] = p.triggerAtMs
         shown.entries.removeAll { it.value < nowMs - SHOWN_RETENTION_MS }
 
         return PlanOutcome(
@@ -96,6 +100,19 @@ object ReminderLogic {
             snoozeSchedule = snoozeFuture.values.toList(),
             snoozeCancel = snoozeDropped + snoozeDue.map { it.reminderId },
         )
+    }
+
+    /**
+     * Van een losse herinnering die meer dan eens tegelijk aan de beurt is (het toestel stond even uit), alleen de nieuwste melding
+     * tonen: de laatste keer of vooraankondiging (bij gelijke tijd de keer zelf). Zo komt er niet eerst een vooraankondiging en
+     * meteen daarna de keer zelf. De rest geldt als getoond. Taken en notities blijven zoals ze zijn.
+     */
+    private fun latestPerAlert(due: List<PlannedReminder>): List<PlannedReminder> {
+        val alerts = due.filter { AlertReminders.isAlert(it.taskId) }
+        if (alerts.size < 2) return due
+        val newest = compareBy<PlannedReminder> { it.triggerAtMs }.thenBy { if (AlertReminders.isAdvance(it.reminderId)) 0 else 1 }
+        val keep = alerts.groupBy { it.taskId }.values.mapTo(HashSet()) { group -> group.maxWith(newest) }
+        return due.filter { !AlertReminders.isAlert(it.taskId) || it in keep }
     }
 
     /**
@@ -135,7 +152,7 @@ object ReminderLogic {
             dropped += ids
         }
         val tasks = current.snapshot.tasks.map { if (it.id in taskIds) it.copy(checked = true) else it }
-        return current.copy(snapshot = SyncSnapshot(tasks, current.snapshot.reminders)) to dropped
+        return current.copy(snapshot = current.snapshot.copy(tasks = tasks)) to dropped
     }
 
     /** Afmelden of een andere gebruiker: alles weg. Wat getoond is onthouden we wel bij [keepShown] (zelfde gebruiker, nieuwe sessie). */
@@ -173,6 +190,7 @@ object StateCodec {
                 mapOf("id" to it.id, "task" to it.taskId, "type" to it.type, "offset" to it.minuteOffset, "due" to it.due, "deleted" to it.deleted, "place" to it.placeId, "trigger" to it.trigger)
             },
             "places" to state.snapshot.places.map { mapOf("id" to it.id, "name" to it.name, "lat" to it.lat, "lon" to it.lon, "radius" to it.radiusM.toLong()) },
+            "alerts" to state.snapshot.alerts.map { alert(it) },
             "scheduled" to state.scheduled.values.map { planned(it) },
             "snoozed" to state.snoozed.values.map {
                 mapOf("id" to it.reminderId, "task" to it.taskId, "title" to it.title, "due" to it.taskDue, "at" to it.originalAtMs, "fire" to it.fireAtMs, "place" to it.place, "trigger" to it.trigger)
@@ -202,6 +220,7 @@ object StateCodec {
             if (!Geo.validCoordinates(lat, lon)) return@mapNotNull null
             PlaceInfo(id, o.text("name") ?: "", lat, lon, o.whole("radius")?.toInt() ?: return@mapNotNull null)
         }
+        val alerts = objects(root, "alerts").mapNotNull { readAlert(it) }
         val scheduled = objects(root, "scheduled").mapNotNull { readPlanned(it) }
         val completes = objects(root, "completes").mapNotNull { o ->
             PendingComplete(readPlanned(o) ?: return@mapNotNull null, o.whole("queued") ?: return@mapNotNull null)
@@ -218,12 +237,38 @@ object StateCodec {
         }
 
         return ReminderState(
-            snapshot = SyncSnapshot(tasks, reminders, places),
+            snapshot = SyncSnapshot(tasks, reminders, places, alerts),
             scheduled = scheduled.associateBy { it.reminderId },
             snoozed = snoozed.associateBy { it.reminderId },
             shown = shown,
             pendingCompletes = completes.associateBy { it.reminder.reminderId },
         )
+    }
+
+    /** Een losse herinnering in dezelfde vorm als van de server, zodat het lezen via dezelfde weg gaat (AlertRules.fromJson). */
+    private fun alert(a: AlertInfo): Map<String, Any?> = mapOf(
+        "id" to a.id, "title" to a.title, "description" to a.description, "at" to a.at,
+        "repeat" to repeatOf(a),
+        "until" to a.until, "advance" to a.advance?.toLong(), "skip_until" to a.skipUntil, "done_at" to (if (a.done) "done" else null),
+        "is_deleted" to a.deleted, "label_names" to a.labels,
+    )
+
+    /** De regel; een kapotte als een regel die nooit klopt, zodat hij na het lezen weer kapot is (en dus niet afgaat). */
+    private fun repeatOf(a: AlertInfo): Map<String, Any?>? {
+        val r = a.repeat ?: return if (a.repeatBroken) mapOf("freq" to "?") else null
+        return listOfNotNull(
+            "freq" to r.freq,
+            "interval" to r.interval.toLong(),
+            r.byWeekday?.let { "byweekday" to it.map(Int::toLong) },
+            r.byMonthday?.let { "bymonthday" to it.map(Int::toLong) },
+            r.nth?.let { "nth" to it.toLong() },
+        ).toMap()
+    }
+
+    private fun readAlert(o: Map<String, Any?>): AlertInfo? {
+        if (o.text("id")?.let(Ids::isSafeId) != true) return null
+        val labels = (o.list("label_names") ?: emptyList()).mapNotNull { it as? String }
+        return AlertRules.fromJson(o)?.copy(labels = labels)
     }
 
     private fun planned(p: PlannedReminder): Map<String, Any?> =

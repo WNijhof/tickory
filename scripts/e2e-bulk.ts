@@ -470,6 +470,8 @@ async function scenario(c: any): Promise<void> {
     // een gekozen taak slepen terwijl er meer gekozen zijn: ze gaan samen
     await pick('Boodschappen doen', 'Fiets maken');
     const a = mid(await titleRect('Boodschappen doen'));
+    // het doel eerst in beeld: in de volledige e2e staan er zoveel projecten in de zijbalk dat het eronder kan vallen
+    await evaluate(`[...document.querySelectorAll('#sidebar .nav-row')].find((r) => r.querySelector('.nav-label').textContent === 'Doel voor selectie').scrollIntoView({ block: 'center' })`);
     const target = await rectOf(`[...document.querySelectorAll('#sidebar .nav-row')].find((r) => r.querySelector('.nav-label').textContent === 'Doel voor selectie')`);
     await mouse('mouseMoved', a.x, a.y, 0);
     await mouse('mousePressed', a.x, a.y, 1);
@@ -539,6 +541,8 @@ async function scenario(c: any): Promise<void> {
       await waitFor(`document.querySelectorAll('li.task.is-selected').length === 2`, 'een tik kiest tijdens het selecteren');
       assert.deepEqual((await selected()).sort(), ['Fiets maken', 'Ijsjes kopen']);
       // lang indrukken en verder bewegen: slepen van de gekozen taak, de andere gaat mee
+      // het doel eerst in beeld: in de volledige e2e staan er zoveel projecten in de zijbalk dat het eronder kan vallen
+      await evaluate(`[...document.querySelectorAll('#sidebar .nav-row')].find((r) => r.querySelector('.nav-label').textContent === 'Doel voor selectie').scrollIntoView({ block: 'center' })`);
       const target = await rectOf(`[...document.querySelectorAll('#sidebar .nav-row')].find((r) => r.querySelector('.nav-label').textContent === 'Doel voor selectie')`);
       const g = mid(await titleRect('Ijsjes kopen'));
       await touch('touchStart', g.x, g.y);

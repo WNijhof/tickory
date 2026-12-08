@@ -1,0 +1,103 @@
+/* Het onderdeel Herinneringen (ui/alerts.js) en het venster van een herinnering (ui/alertEditor.js), SPEC 5r. */
+
+/* bij herinneringen voeg je geen taak toe: daar is Nieuwe herinnering */
+body[data-route="alerts"] .quick-add, body[data-route="alerts"] #quick-preview { display: none; }
+
+/* ---------- bovenaan: Gepland / Afgelopen en zoeken ---------- */
+.alert-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-bottom: 14px; }
+.alert-tabs { flex: 0 0 auto; }
+.alert-tabs .note-seg-option { display: inline-flex; align-items: center; justify-content: center; gap: 6px; padding: 4px 14px; }
+.alert-tab-count { font-size: 0.78rem; color: var(--text-soft); font-variant-numeric: tabular-nums; }
+.alert-search { flex: 1 1 240px; min-width: 0; max-width: 420px; }
+
+/* ---------- de lijst ---------- */
+.alert-board { display: grid; gap: 18px; min-width: 0; padding-bottom: 72px; }
+.alert-group { display: grid; gap: 6px; min-width: 0; }
+.alert-group-title {
+  display: flex; align-items: center; gap: 6px; margin: 0 2px; font-size: 0.72rem; font-weight: 700; letter-spacing: 0.07em;
+  text-transform: uppercase; color: var(--text-soft);
+}
+.alert-group-count { font-weight: 500; letter-spacing: 0; font-variant-numeric: tabular-nums; }
+.alert-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+
+/* een regel: de tijd groot links, de tekst in het midden, Meer rechts; de hele regel opent het venster */
+.alert-row {
+  position: relative; display: grid; grid-template-columns: 74px minmax(0, 1fr) auto; align-items: center; gap: 12px;
+  padding: 10px 6px 10px 12px; border: 1px solid var(--line); border-radius: var(--radius, 12px); background: var(--bg);
+}
+.alert-row:hover { background: var(--bg-hover); }
+.alert-open {
+  position: absolute; inset: 0; width: 100%; height: 100%; border: 0; border-radius: inherit; background: transparent; cursor: pointer; padding: 0;
+}
+.alert-open:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+.alert-time { display: grid; justify-items: start; gap: 1px; pointer-events: none; }
+.alert-clock { font-size: 1.35rem; font-weight: 650; line-height: 1.1; color: var(--text); font-variant-numeric: tabular-nums; }
+.alert-when-day { font-size: 0.76rem; color: var(--text-soft); white-space: nowrap; }
+.alert-main { display: grid; gap: 2px; min-width: 0; pointer-events: none; }
+.alert-headline { font-weight: 600; color: var(--text); overflow-wrap: anywhere; }
+.alert-snippet { font-size: 0.86rem; color: var(--text-soft); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.alert-meta { display: flex; flex-wrap: wrap; gap: 4px 12px; margin-top: 2px; font-size: 0.78rem; color: var(--text-soft); }
+.alert-meta-item { display: inline-flex; align-items: center; gap: 4px; min-width: 0; }
+.alert-meta-item .icon { width: 13px; height: 13px; flex: none; }
+.alert-meta-repeat { color: var(--accent); }
+.alert-more { position: relative; z-index: 1; }
+/* afgelopen of afgerond: rustiger */
+.alert-done .alert-clock, .alert-ended .alert-clock, .alert-done .alert-headline, .alert-ended .alert-headline { color: var(--text-soft); }
+.alert-done .alert-headline { text-decoration: line-through; text-decoration-color: var(--line-strong); }
+
+/* ---------- het venster ---------- */
+.alert-editor-dialog { width: min(560px, calc(100vw - 24px)); }
+.alert-editor { display: grid; gap: 14px; }
+.alert-description-field { resize: vertical; min-height: 64px; }
+.alert-when { display: flex; flex-wrap: wrap; gap: 8px; }
+.alert-when .field { flex: 1 1 150px; min-width: 0; }
+.alert-quick, .alert-labels { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+.alert-chip {
+  display: inline-flex; align-items: center; gap: 4px; min-height: 32px; padding: 3px 11px; border-radius: 999px; border: 1px solid var(--line-strong);
+  background: var(--bg); color: var(--text); font: inherit; font-size: 0.84rem; cursor: pointer;
+}
+.alert-chip:hover { background: var(--bg-hover); }
+.alert-chip.active { background: var(--accent-soft); border-color: var(--accent); font-weight: 600; }
+.alert-chip:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+.alert-repeat-options { display: grid; gap: 10px; margin-top: 8px; }
+.alert-repeat-options:empty { display: none; }
+.alert-every { display: flex; align-items: center; gap: 8px; font-weight: 400; }
+.alert-interval { width: 5.5em; flex: none; }
+.alert-days { display: flex; flex-wrap: wrap; gap: 6px; }
+.alert-day, .alert-date-cell {
+  min-width: 40px; min-height: 36px; padding: 2px 6px; border-radius: 8px; border: 1px solid var(--line-strong); background: var(--bg);
+  color: var(--text); font: inherit; font-size: 0.86rem; cursor: pointer;
+}
+.alert-day.active, .alert-date-cell.active { background: var(--accent-fill, var(--accent)); border-color: var(--accent); color: var(--accent-on-fill, #fff); font-weight: 600; }
+.alert-day:focus-visible, .alert-date-cell:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+.alert-month { display: grid; gap: 6px; }
+.alert-month-mode { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; font-weight: 400; }
+.alert-month-nth { display: inline-flex; flex-wrap: wrap; gap: 6px; }
+.field-inline { width: auto; min-width: 0; }
+.alert-dates { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; max-width: 340px; }
+.alert-date-cell { min-width: 0; }
+.alert-until-row { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.alert-until-row .field { width: auto; flex: 0 1 180px; }
+.alert-preview { padding: 10px 12px; border-radius: 10px; background: var(--bg-soft); border: 1px solid var(--line); font-size: 0.9rem; }
+.alert-preview-rule { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 0; font-weight: 600; }
+.alert-preview-rule .icon { width: 15px; height: 15px; }
+.alert-preview-times { margin: 6px 0 0; padding-left: 20px; color: var(--text-soft); }
+.alert-preview-times li { margin: 1px 0; }
+.alert-preview .hint { margin: 6px 0 0; }
+.alert-delete { margin-right: auto; }
+
+/* Instellingen › Herinneringen en meldingen (Android): het blok over de pop-up */
+.alert-device .subheading { margin-top: 0; }
+
+/* ---------- telefoon ---------- */
+@media (max-width: 760px) {
+  .alert-search { max-width: none; flex-basis: 100%; min-height: 44px; }
+  .alert-tabs { flex: 1 1 100%; }
+  .alert-tabs .note-seg-option { min-height: 44px; }
+  .alert-row { grid-template-columns: 64px minmax(0, 1fr) auto; gap: 10px; padding: 10px 4px 10px 10px; }
+  .alert-clock { font-size: 1.2rem; }
+  .alert-more { width: 44px; height: 44px; }
+  .alert-chip { min-height: 40px; }
+  .alert-day, .alert-date-cell { min-height: 44px; }
+  .alert-editor-dialog { width: 100vw; max-width: 100vw; max-height: 100dvh; margin: 0; border-radius: 0; }
+}

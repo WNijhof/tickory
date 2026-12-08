@@ -43,7 +43,7 @@ export function installBottomNav({ store, handlers, getRoute, inboxId }) {
   const isOpen = () => body.classList.contains('nav-open');
 
   // ---------- de balk en de knop "+" ----------
-  const icons = { inbox: 'inbox', today: 'today', upcoming: 'upcoming', notes: 'note', notifications: 'bell', completed: 'completed', filters: 'funnel', labels: 'tag', browse: 'browse' };
+  const icons = { inbox: 'inbox', today: 'today', upcoming: 'upcoming', notes: 'note', alerts: 'alarm', notifications: 'bell', completed: 'completed', filters: 'funnel', labels: 'tag', browse: 'browse' };
   const labels = {};
   const buttons = {};
   const badge = h('span', { class: 'bnav-badge', 'aria-hidden': 'true' });
@@ -86,6 +86,7 @@ export function installBottomNav({ store, handlers, getRoute, inboxId }) {
   function add() {
     const target = currentTarget();
     if (!target) return;
+    if (target.alert) { handlers.newAlert?.(); return; } // Herinneringen: een nieuwe herinnering, geen taak
     handlers.quickAdd(Object.keys(target).length > 0 ? target : null); // leeg: zoals `q`, het huidige scherm bepaalt waar
   }
 
@@ -198,6 +199,7 @@ export function installBottomNav({ store, handlers, getRoute, inboxId }) {
     labels.today.textContent = t('nav.today');
     labels.upcoming.textContent = t('nav.upcoming');
     labels.notes.textContent = t('note.title');
+    labels.alerts.textContent = t('alert.title');
     labels.notifications.textContent = t('inbox.title');
     labels.completed.textContent = t('nav.completed');
     labels.filters.textContent = t('filters.title');
@@ -208,8 +210,9 @@ export function installBottomNav({ store, handlers, getRoute, inboxId }) {
     badge.textContent = n > 99 ? '99+' : n > 0 ? String(n) : '';
     if (n > 0) buttons.today.setAttribute('aria-label', t('bottomNav.todayCount', { count: n }));
     else buttons.today.removeAttribute('aria-label');
-    fab.setAttribute('aria-label', t('quick.addTask'));
-    fab.title = t('quick.addTask');
+    const fabText = currentTarget()?.alert ? t('alert.new') : t('quick.addTask');
+    fab.setAttribute('aria-label', fabText);
+    fab.title = fabText;
     paint();
   }
 

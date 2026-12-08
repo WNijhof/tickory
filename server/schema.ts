@@ -5,7 +5,7 @@ import { randomBytes } from 'node:crypto';
 import type { DatabaseSync } from 'node:sqlite';
 import { ENTITIES as SHARED_ENTITIES, ENTITY_LIST as SHARED_LIST, ID_RE, INBOX_ID, INBOX_PREFIX, isInboxId, RESOURCE_NAMES, settingsId, validateValue as sharedValidate } from '../shared/schema.js';
 
-export type EntityName = 'project' | 'section' | 'task' | 'label' | 'comment' | 'attachment' | 'reminder' | 'filter' | 'member' | 'settings' | 'place' | 'template' | 'note' | 'note_file' | 'note_share' | 'notification';
+export type EntityName = 'project' | 'section' | 'task' | 'label' | 'comment' | 'attachment' | 'reminder' | 'filter' | 'member' | 'settings' | 'place' | 'template' | 'note' | 'note_file' | 'note_share' | 'alert' | 'notification';
 export type ColType = 'text' | 'int' | 'real' | 'bool' | 'json';
 
 export interface Col {
@@ -42,9 +42,10 @@ export { ID_RE, INBOX_ID, INBOX_PREFIX, isInboxId, RESOURCE_NAMES, settingsId };
 /** Versie van de tabelindeling; staat in `meta` zodat een nieuwere server een oudere database kan herkennen en bijwerken. */
 // 3: plaatsen, 4: bijlagen, 5: sjablonen, 6: meldingen bij samenwerken, 7: rollen (lezer) en het activiteitenlogboek,
 // 8: tweestapsverificatie en het soort apparaat per sessie, 9: inloggen via OIDC (gekoppelde identiteiten en eenmalige inlogcodes),
-// 10: persoonlijke voorkeuren in een gedeeld project (project_prefs) en uitnodigingslinks (project_invites)
+// 10: persoonlijke voorkeuren in een gedeeld project (project_prefs) en uitnodigingslinks (project_invites),
+// 11: bijlagen bij een opmerking op een project, 12: losse herinneringen (alerts)
 // (alle komen er met CREATE TABLE IF NOT EXISTS of een nieuwe, optionele kolom bij)
-export const SCHEMA_VERSION = 11;
+export const SCHEMA_VERSION = 12;
 
 const SQL_TYPE: Record<ColType, string> = { text: 'TEXT', int: 'INTEGER', real: 'REAL', bool: 'INTEGER', json: 'TEXT' };
 
@@ -273,6 +274,7 @@ export function createSchema(db: DatabaseSync): void {
   db.exec('CREATE INDEX IF NOT EXISTS reminders_place ON reminders (place_id)');
   db.exec('CREATE INDEX IF NOT EXISTS places_owner ON places (owner_id, is_deleted)');
   db.exec('CREATE INDEX IF NOT EXISTS notes_owner ON notes (owner_id, is_deleted)');
+  db.exec('CREATE INDEX IF NOT EXISTS alerts_owner ON alerts (owner_id, is_deleted)'); // losse herinneringen (versie 12)
   db.exec('CREATE INDEX IF NOT EXISTS note_files_note ON note_files (note_id, is_deleted)');
   db.exec('CREATE INDEX IF NOT EXISTS note_files_owner ON note_files (owner_id)');
   db.exec('CREATE INDEX IF NOT EXISTS note_shares_note ON note_shares (note_id, is_deleted)');

@@ -1,5 +1,6 @@
 // Wat de desktop-app van je account bijhoudt voor de meldingen van Windows: taken en herinneringen, je instellingen, de meldingen bij
-// samenwerken (met de namen van taken, projecten, notities en het begin van opmerkingen) en je notities (voor hun herinneringen).
+// samenwerken (met de namen van taken, projecten, notities en het begin van opmerkingen), je notities (voor hun herinneringen) en je
+// losse herinneringen (Herinneringen, met de namen van hun labels) voor de pop-up.
 //
 // De eerste keer haalt de app alles op (sync_token "*"); daarna alleen wat er sindsdien veranderde (een delta, zoals de web-app),
 // zodat een seintje van de server ("er is iets veranderd") weinig kost. Een verwijdering komt als { id, is_deleted: true }; een
@@ -7,7 +8,13 @@
 // (FULL_EVERY_MS), en altijd als de server dat zegt (full_sync).
 
 /** De soorten gegevens die de desktop-app vraagt (resource_types van POST /api/v1/sync). */
-export const RESOURCES = Object.freeze(['tasks', 'reminders', 'settings', 'notifications', 'notes', 'projects', 'comments']);
+export const RESOURCES = Object.freeze(['tasks', 'reminders', 'settings', 'notifications', 'notes', 'projects', 'comments', 'alerts', 'labels']);
+
+/**
+ * Wat een server van vóór 0.14 kent: die weigert het hele verzoek om een onbekende soort ("alerts"). De app vraagt dan dit, zodat
+ * de herinneringen bij taken en notities gewoon blijven werken (de losse herinneringen zijn er dan nog niet).
+ */
+export const OLD_SERVER_RESOURCES = Object.freeze(RESOURCES.filter((r) => r !== 'alerts'));
 
 /** Zo vaak toch alles opnieuw ophalen, ook als de delta's goed gaan. */
 export const FULL_EVERY_MS = 3 * 60 * 60 * 1000;

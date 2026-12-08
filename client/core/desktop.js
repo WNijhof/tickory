@@ -29,7 +29,10 @@ export function desktopBridge(host = globalThis.window?.TickoryDesktop) {
     onSyncRequest: (callback) => call('onSyncRequest', callback),
     /** Kent deze desktop-app Instellingen › Desktop-app (sneltoetsen, opstarten, systeemvak)? Een oudere niet. */
     canSettings: () => typeof host?.getSettings === 'function',
-    /** De instellingen van de desktop-app zelf: { shortcuts: { quickAdd, activate }, openAtLogin, startMinimized, stayInTray, server, version }. */
+    /**
+     * De instellingen van de desktop-app zelf: { shortcuts: { quickAdd, activate }, openAtLogin, startMinimized, stayInTray, server,
+     * version } en (vanaf 0.14) alertPopup.
+     */
     getSettings: async () => (await call('getSettings')) ?? null,
     /** Bewaren; geeft { ok } of { ok: false, error } ('shortcutInvalid'). */
     saveSettings: async (changes) => (await call('saveSettings', changes)) ?? { ok: false, error: 'unavailable' },
@@ -44,6 +47,12 @@ export function desktopBridge(host = globalThis.window?.TickoryDesktop) {
     testNotification: async () => (await call('testNotification')) ?? { ok: false },
     /** De instellingen van Windows voor meldingen openen (aan of uit voor Tickory, Niet storen). */
     openNotificationSettings: () => call('openNotificationSettings'),
+    /** Laat deze desktop-app losse herinneringen (Herinneringen) zien als pop-up bovenop alle vensters? (Vanaf 0.14.) */
+    canAlertPopup: () => typeof host?.setAlertPopup === 'function',
+    /** Als pop-up (true) of als melding van Windows (false); geeft { ok }. */
+    setAlertPopup: async (on) => (await call('setAlertPopup', on === true)) ?? { ok: false },
+    /** Zo ziet de pop-up eruit (met geluid); geeft { ok }. */
+    testAlert: async () => (await call('testAlert')) ?? { ok: false },
     /** De desktop-app vraagt Instellingen te openen (het menu Bestand › Instellingen of het systeemvak). */
     onOpenSettings: (callback) => call('onOpenSettings', callback),
   };

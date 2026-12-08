@@ -70,6 +70,8 @@ const SHAPES = {
   template: [{ rect: [9, 9, 11, 11, 2] }, { d: 'M15 9V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v7a2 2 0 0 0 2 2h3' }],
   settings: [{ d: 'M4 7h9M17 7h3M4 17h3M11 17h9' }, { dot: [15, 7, 2], stroke: true }, { dot: [9, 17, 2], stroke: true }],
   bell: [{ d: 'M6 16.5V11a6 6 0 0 1 12 0v5.5l1.5 1.5h-15z' }, { d: 'M10 20.5a2.2 2.2 0 0 0 4 0' }],
+  // een wekker: het onderdeel Herinneringen (ui/alerts.js)
+  alarm: [{ dot: [12, 13, 7.5], stroke: true }, { d: 'M12 9.5v3.8l2.4 1.6M3.8 6.2l3.2-2.7M20.2 6.2L17 3.5M7.2 19.4l-1.7 2.1M16.8 19.4l1.7 2.1' }],
 };
 
 const cache = new Map();

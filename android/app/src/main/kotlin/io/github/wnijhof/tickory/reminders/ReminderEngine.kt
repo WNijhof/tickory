@@ -1,6 +1,8 @@
 package io.github.wnijhof.tickory.reminders
 
 import android.content.Context
+import io.github.wnijhof.tickory.core.AlertInfo
+import io.github.wnijhof.tickory.core.AlertReminders
 import io.github.wnijhof.tickory.core.PendingComplete
 import io.github.wnijhof.tickory.core.PlanOutcome
 import io.github.wnijhof.tickory.core.PlannedReminder
@@ -55,6 +57,36 @@ object ReminderEngine {
             ReminderStore.save(app, state)
             AlarmScheduler.set(app, AlarmScheduler.Kind.SNOOZE, snoozed.reminderId, snoozed.fireAtMs)
             Notifications.cancel(app, reminder.reminderId)
+        }
+    }
+
+    /** Een losse herinnering zoals bij de laatste verversing bewaard (voor de tekst van de melding en de pop-up), of null. */
+    fun alertFor(context: Context, alertId: String): AlertInfo? {
+        val app = context.applicationContext
+        synchronized(lock) {
+            return ReminderStore.load(app).snapshot.alerts.firstOrNull { it.id == alertId }
+        }
+    }
+
+    /**
+     * Een losse herinnering is in de pop-up veranderd (Klaar, Volgende overslaan, Verwijderen): meteen zo plannen, ook zonder internet.
+     * [change] geeft de nieuwe versie, of null als hij weg is. De volgende verversing zet het recht als de server het anders ziet.
+     * Meldingen en uitstel van een herinnering die niet meer loopt, verdwijnen.
+     */
+    fun onAlertChanged(context: Context, alertId: String, change: (AlertInfo) -> AlertInfo?) {
+        val app = context.applicationContext
+        synchronized(lock) {
+            val state = ReminderStore.load(app)
+            val alerts = state.snapshot.alerts.mapNotNull { if (it.id == alertId) change(it) else it }.filter { !it.deleted && !it.done }
+            val taskId = AlertReminders.taskIdFor(alertId)
+            var next = state.copy(snapshot = state.snapshot.copy(alerts = alerts))
+            if (alerts.none { it.id == alertId }) {
+                val (cleared, dropped) = ReminderLogic.onTaskCompleted(next, taskId)
+                for (id in dropped) AlarmScheduler.cancel(app, AlarmScheduler.Kind.SNOOZE, id)
+                next = cleared
+                Notifications.cancelWhere(app) { it != taskId }
+            }
+            apply(app, ReminderLogic.replan(next, AppClock.now(), ZoneId.systemDefault()))
         }
     }
 

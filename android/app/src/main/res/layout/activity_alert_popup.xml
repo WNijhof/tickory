@@ -1,0 +1,299 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  De pop-up van een losse herinnering (AlertPopupActivity), zoals in een herinneringen-app: een kaart midden op het scherm, ook over het
+  vergrendelscherm. Bovenaan "Herinnering" (of "Vooraankondiging"), Delen en Meer; dan de titel, wanneer, de beschrijving, de herhaling
+  met de volgende keer, en de labels; onderaan Sluimeren en Sluiten. Sluimeren klapt de keuzes open (alert_snooze_panel) in plaats van
+  de knoppen. Alle tikvlakken zijn minstens 48 dp hoog.
+-->
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools"
+    android:id="@+id/alert_root"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:importantForAccessibility="no"
+    android:padding="20dp"
+    tools:ignore="MergeRootFrame">
+
+    <LinearLayout
+        android:id="@+id/alert_card"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_gravity="center"
+        android:accessibilityPaneTitle="@string/alert_title"
+        android:background="@drawable/alert_card"
+        android:elevation="12dp"
+        android:orientation="vertical"
+        android:paddingStart="20dp"
+        android:paddingTop="8dp"
+        android:paddingEnd="12dp"
+        android:paddingBottom="16dp"
+        tools:targetApi="28">
+
+        <!-- bovenaan: het soort melding (en "1 van 2" als er meer wachten), Delen en Meer -->
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:gravity="center_vertical"
+            android:orientation="horizontal">
+
+            <ImageView
+                android:layout_width="20dp"
+                android:layout_height="20dp"
+                android:importantForAccessibility="no"
+                android:src="@drawable/ic_attr_reminder"
+                android:tint="@color/brand"
+                tools:ignore="UseAppTint" />
+
+            <TextView
+                android:id="@+id/alert_header"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="8dp"
+                android:layout_weight="1"
+                android:accessibilityHeading="true"
+                android:ellipsize="end"
+                android:maxLines="1"
+                android:textColor="@color/brand"
+                android:textSize="15sp"
+                android:textStyle="bold"
+                tools:text="Herinnering" />
+
+            <TextView
+                android:id="@+id/alert_counter"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginEnd="4dp"
+                android:textColor="@color/text_soft"
+                android:textSize="13sp"
+                android:visibility="gone"
+                tools:text="1 van 2"
+                tools:visibility="visible" />
+
+            <ImageButton
+                android:id="@+id/alert_share"
+                style="?android:attr/borderlessButtonStyle"
+                android:layout_width="48dp"
+                android:layout_height="48dp"
+                android:contentDescription="@string/alert_share"
+                android:src="@drawable/ic_alert_share"
+                android:tint="@color/text_soft"
+                tools:ignore="UseAppTint" />
+
+            <ImageButton
+                android:id="@+id/alert_more"
+                style="?android:attr/borderlessButtonStyle"
+                android:layout_width="48dp"
+                android:layout_height="48dp"
+                android:contentDescription="@string/alert_more"
+                android:src="@drawable/ic_popup_more"
+                android:tint="@color/text_soft"
+                tools:ignore="UseAppTint" />
+        </LinearLayout>
+
+        <TextView
+            android:id="@+id/alert_title_text"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="4dp"
+            android:layout_marginEnd="8dp"
+            android:maxLines="4"
+            android:ellipsize="end"
+            android:textColor="@color/text"
+            android:textIsSelectable="false"
+            android:textSize="24sp"
+            android:textStyle="bold"
+            tools:text="Medicijnen innemen" />
+
+        <TextView
+            android:id="@+id/alert_when"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="2dp"
+            android:textColor="@color/text_soft"
+            android:textSize="15sp"
+            tools:text="vandaag 09:00" />
+
+        <TextView
+            android:id="@+id/alert_description"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="12dp"
+            android:layout_marginEnd="8dp"
+            android:autoLink="web|phone|email"
+            android:maxLines="10"
+            android:scrollbars="vertical"
+            android:textColor="@color/text"
+            android:textSize="16sp"
+            android:visibility="gone"
+            tools:text="Twee tabletten bij het ontbijt"
+            tools:visibility="visible" />
+
+        <TextView
+            android:id="@+id/alert_repeat"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="12dp"
+            android:drawableStart="@drawable/ic_attr_recurring"
+            android:drawablePadding="8dp"
+            android:drawableTint="@color/text_soft"
+            android:gravity="center_vertical"
+            android:textColor="@color/text_soft"
+            android:textSize="14sp"
+            android:visibility="gone"
+            tools:text="Herhalen: Elke dag"
+            tools:visibility="visible" />
+
+        <TextView
+            android:id="@+id/alert_next"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="4dp"
+            android:drawableStart="@drawable/ic_attr_calendar"
+            android:drawablePadding="8dp"
+            android:drawableTint="@color/text_soft"
+            android:gravity="center_vertical"
+            android:textColor="@color/text_soft"
+            android:textSize="14sp"
+            android:visibility="gone"
+            tools:text="Volgende keer: morgen 09:00"
+            tools:visibility="visible" />
+
+        <TextView
+            android:id="@+id/alert_labels"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="4dp"
+            android:drawableStart="@drawable/ic_popup_label"
+            android:drawablePadding="8dp"
+            android:drawableTint="@color/text_soft"
+            android:gravity="center_vertical"
+            android:textColor="@color/text_soft"
+            android:textSize="14sp"
+            android:visibility="gone"
+            tools:text="Labels: gezondheid"
+            tools:visibility="visible" />
+
+        <TextView
+            android:id="@+id/alert_status"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="12dp"
+            android:layout_marginEnd="8dp"
+            android:accessibilityLiveRegion="polite"
+            android:textColor="@color/warn"
+            android:textSize="14sp"
+            android:visibility="gone"
+            tools:text="Bezig…"
+            tools:visibility="visible" />
+
+        <!-- onderaan: Sluimeren en Sluiten -->
+        <LinearLayout
+            android:id="@+id/alert_actions"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="20dp"
+            android:layout_marginEnd="8dp"
+            android:orientation="horizontal">
+
+            <Button
+                android:id="@+id/alert_snooze_button"
+                android:layout_width="0dp"
+                android:layout_height="56dp"
+                android:layout_marginEnd="6dp"
+                android:layout_weight="1"
+                android:background="@drawable/alert_button"
+                android:stateListAnimator="@null"
+                android:text="@string/alert_snooze"
+                android:textAllCaps="true"
+                android:textColor="@color/text"
+                android:textSize="16sp"
+                android:textStyle="bold" />
+
+            <Button
+                android:id="@+id/alert_dismiss_button"
+                android:layout_width="0dp"
+                android:layout_height="56dp"
+                android:layout_marginStart="6dp"
+                android:layout_weight="1"
+                android:background="@drawable/button_primary"
+                android:stateListAnimator="@null"
+                android:text="@string/alert_dismiss"
+                android:textAllCaps="true"
+                android:textColor="@color/on_brand"
+                android:textSize="16sp"
+                android:textStyle="bold" />
+        </LinearLayout>
+
+        <!-- Sluimeren: de standaardduur bovenaan, dan de vaste keuzes, een eigen tijd, en terug -->
+        <LinearLayout
+            android:id="@+id/alert_snooze_panel"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="16dp"
+            android:layout_marginEnd="8dp"
+            android:orientation="vertical"
+            android:visibility="gone"
+            tools:visibility="visible">
+
+            <TextView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:accessibilityHeading="true"
+                android:text="@string/alert_snooze_title"
+                android:textColor="@color/text"
+                android:textSize="18sp"
+                android:textStyle="bold" />
+
+            <Button
+                android:id="@+id/alert_snooze_default"
+                android:layout_width="match_parent"
+                android:layout_height="56dp"
+                android:layout_marginTop="10dp"
+                android:background="@drawable/button_primary"
+                android:stateListAnimator="@null"
+                android:textAllCaps="false"
+                android:textColor="@color/on_brand"
+                android:textSize="16sp"
+                android:textStyle="bold"
+                tools:text="10 minuten (standaard)" />
+
+            <GridLayout
+                android:id="@+id/alert_snooze_grid"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="6dp"
+                android:columnCount="3"
+                android:useDefaultMargins="false" />
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="6dp"
+                android:orientation="horizontal">
+
+                <Button
+                    android:id="@+id/alert_snooze_back"
+                    style="?android:attr/borderlessButtonStyle"
+                    android:layout_width="0dp"
+                    android:layout_height="52dp"
+                    android:layout_weight="1"
+                    android:text="@string/alert_back"
+                    android:textAllCaps="false"
+                    android:textColor="@color/text_soft"
+                    android:textSize="15sp" />
+
+                <Button
+                    android:id="@+id/alert_snooze_custom"
+                    style="?android:attr/borderlessButtonStyle"
+                    android:layout_width="0dp"
+                    android:layout_height="52dp"
+                    android:layout_weight="1"
+                    android:text="@string/alert_snooze_custom"
+                    android:textAllCaps="false"
+                    android:textColor="@color/brand"
+                    android:textSize="15sp"
+                    android:textStyle="bold" />
+            </LinearLayout>
+        </LinearLayout>
+    </LinearLayout>
+</FrameLayout>

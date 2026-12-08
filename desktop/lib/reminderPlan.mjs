@@ -1,10 +1,12 @@
 // Welke herinneringen de desktop-app zelf laat afgaan. Electron kent geen web-push, dus de app haalt (zoals de Android-app) de taken en
 // herinneringen van de server en plant ze als gewone timers, met dezelfde regels als de server (shared/reminders.js): een absolute
 // herinnering op haar tijdstip, een relatieve zoveel minuten vóór de taak met een tijd; alleen je eigen, alleen open taken. Daarnaast
-// de herinneringen op je notities en het ochtendoverzicht en de avondreview, zoals in de Android-app.
+// de herinneringen op je notities, je losse herinneringen (Herinneringen, voor de pop-up) en het ochtendoverzicht en de avondreview,
+// zoals in de Android-app.
 import { epochToFloating, floatingToEpoch, reminderMoment } from '../shared/reminders.js';
 import { generalOf } from '../shared/general.js';
 import { nextNoteReminder, noteHeadline } from '../shared/notes.js';
+import { alertHeadline, alertTimes, clockMinutes, fromClockMinutes } from '../shared/alerts.js';
 
 /** Zo ver vooruit plannen we (een nieuwe verversing plant de rest). */
 export const HORIZON_MS = 26 * 60 * 60 * 1000;
@@ -82,6 +84,81 @@ export function planNoteReminders(sync, now, shown = []) {
     out.push({ kind: 'note', id: n.id, noteId: n.id, title: noteHeadline(n, 300), moment, at, key });
   }
   return out.sort((a, b) => a.at - b.at || a.id.localeCompare(b.id));
+}
+
+/** De tijdzone uit je instellingen (waarin zwevende tijden gelden), of null: die van deze pc. */
+export function accountZone(sync) {
+  const me = sync?.me?.id ?? null;
+  return (sync?.settings ?? []).find((s) => s && (!me || s.owner_id === me))?.timezone || null;
+}
+
+/** Zoveel keren per herinnering binnen de planning (elk uur, 26 uur vooruit: 27). */
+const MAX_ALERT_TIMES = 60;
+
+/**
+ * Losse herinneringen (Herinneringen, SPEC 5r), zoals de server ze als push stuurt en de Android-app ze plant: elke keer binnen de
+ * planning, en bij een vooraankondiging ook die melding (`advance` minuten vóór de keer). Alleen je eigen, niet afgerond (Klaar);
+ * Volgende overslaan (`skip_until`) en Tot en met (`until`) tellen mee. Zwevende tijden, in de tijdzone van je instellingen.
+ * Van wat de pc net miste (sliep, stond uit) alleen de laatste keer en de laatste vooraankondiging per herinnering, zoals de server.
+ * De sleutel hoort bij de keer zelf ("alert:<id>|<keer>", "alert-advance:<id>|<keer>"): een keer gaat één keer af, en een ander
+ * tijdstip (bewerkt) is een nieuwe keer.
+ * @returns {{ kind: 'alert', id: string, alertId: string, advance: boolean, title: string, moment: string, occurrence: string, at: number, key: string }[]}
+ */
+export function planAlertReminders(sync, now, shown = []) {
+  const done = shown instanceof Set ? shown : new Set(shown);
+  const me = sync?.me?.id ?? null;
+  const zone = (sync?.settings ?? []).find((s) => s && (!me || s.owner_id === me))?.timezone || null;
+  const from = epochToFloating(now - LATE_MS, zone);
+  const to = epochToFloating(now + HORIZON_MS, zone);
+  const out = [];
+  for (const a of sync?.alerts ?? []) {
+    if (!a || typeof a.id !== 'string' || a.is_deleted || a.done_at || (me && a.owner_id && a.owner_id !== me)) continue;
+    const title = alertHeadline(a, 300);
+    const fires = [];
+    for (const at of alertTimes(a, from, to, MAX_ALERT_TIMES)) fires.push({ advance: false, moment: at, occurrence: at });
+    const adv = a.advance;
+    if (Number.isInteger(adv) && adv > 0) {
+      const f = clockMinutes(from);
+      const t = clockMinutes(to);
+      for (const at of alertTimes(a, fromClockMinutes(f + adv), fromClockMinutes(t + adv), MAX_ALERT_TIMES)) {
+        fires.push({ advance: true, moment: fromClockMinutes(clockMinutes(at) - adv), occurrence: at });
+      }
+    }
+    for (const advance of [false, true]) {
+      const own = fires.filter((x) => x.advance === advance)
+        .map((x) => ({ ...x, at: floatingToEpoch(x.moment, zone) }))
+        .filter((x) => x.at !== null && x.at <= now + HORIZON_MS && x.at >= now - LATE_MS);
+      const missed = own.filter((x) => x.at < now);
+      const keep = [...missed.slice(-1), ...own.filter((x) => x.at >= now)];
+      for (const x of keep) {
+        const key = `${advance ? 'alert-advance' : 'alert'}:${a.id}|${x.occurrence}`;
+        if (done.has(key)) continue;
+        out.push({ kind: 'alert', id: a.id, alertId: a.id, advance, title, moment: x.moment, occurrence: x.occurrence, at: x.at, key });
+      }
+    }
+  }
+  return out.sort((a, b) => a.at - b.at || a.key.localeCompare(b.key));
+}
+
+/**
+ * Gesluimerde losse herinneringen (alleen op deze pc, zoals op Android: niets op de server): op hun tijdstip weer de pop-up, met de
+ * naam zoals die nu is. Een herinnering die intussen weg is of afgerond (Klaar) komt niet meer; een sluimer die al lang voorbij is
+ * (een pc die uit stond) vervalt.
+ */
+export function planAlertSnoozes(sync, snoozes, now) {
+  const me = sync?.me?.id ?? null;
+  const zone = (sync?.settings ?? []).find((s) => s && (!me || s.owner_id === me))?.timezone || null;
+  const alerts = new Map((sync?.alerts ?? []).filter((a) => a && !a.is_deleted && !a.done_at && (!me || !a.owner_id || a.owner_id === me)).map((a) => [a.id, a]));
+  const out = [];
+  for (const s of snoozes ?? []) {
+    const alert = alerts.get(s.alertId);
+    if (!alert || s.at < now - LATE_MS || s.at > now + HORIZON_MS) continue;
+    out.push({
+      kind: 'alert', id: alert.id, alertId: alert.id, advance: s.advance === true, title: alertHeadline(alert, 300),
+      moment: epochToFloating(s.at, zone), occurrence: s.occurrence, at: s.at, key: `alert-snooze|${s.id}`, snoozeId: s.id,
+    });
+  }
+  return out.sort((a, b) => a.at - b.at);
 }
 
 const TIME = /^([01]\d|2[0-3]):[0-5]\d$/;

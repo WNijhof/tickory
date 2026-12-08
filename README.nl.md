@@ -25,9 +25,10 @@ Tickory is een zelf te hosten, offline-first app voor taken en notities: een syn
 - **Notities**, naar het voorbeeld van [Anchor](https://github.com/ZhFahim/anchor) (zie [Met dank aan](#met-dank-aan)): opmaak, checklists, kleuren, labels, foto's en geluid, herinneringen, versiegeschiedenis, delen, importeren uit Keep en Markdown.
 - **Samen:** gedeelde projecten (bewerken of alleen lezen), toewijzen, @-vermeldingen, meldingen, activiteitenlogboek.
 - **Herinneringen:** in de browser (Web Push) en als alarm in de Android-app, ook op een plek.
+- **Losse herinneringen**, los van taken, zoals een herinneringen-app: ze gaan af als pop-up over alles heen (op Android gaat het scherm aan, ook vergrendeld), herhalen elk uur, elke dag, week, maand of elk jaar ("de laatste vrijdag"), met een vooraankondiging, sluimeren, overslaan en afronden. Zie [losse herinneringen](https://wnijhof.github.io/tickory/nl/handleiding/losse-herinneringen.html).
 - **Zoeken, filters, sjablonen, ongedaan maken, meerdere taken tegelijk, sneltoetsen.**
 - **Offline** op meerdere apparaten tegelijk; wijzigingen van anderen zijn er binnen seconden.
-- **Apps:** installeerbare web-app (PWA), Android-app met widgets, desktop-app voor Windows (systeemvak, sneltoets voor Taak toevoegen, herinneringen als meldingen van Windows), browserextensie.
+- **Apps:** installeerbare web-app (PWA), Android-app met widgets, desktop-app voor Windows (systeemvak, sneltoets voor Taak toevoegen, herinneringen als meldingen van Windows, losse herinneringen als pop-up bovenop alle vensters), browserextensie.
 - **Accounts:** meerdere gebruikers, tweestapsverificatie, SSO (OpenID Connect), back-ups vanuit de app.
 - **Importeren** uit Todoist (back-up-zip of CSV) en Google Keep; exporteren als CSV of JSON.
 - **Talen:** Engels en Nederlands, ook de datums die je typt.

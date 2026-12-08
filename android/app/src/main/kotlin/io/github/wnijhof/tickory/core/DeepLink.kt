@@ -16,6 +16,7 @@ object DeepLink {
     const val VIEW_NOTES = "notes"
     const val VIEW_PRODUCTIVITY = "productivity"
     const val VIEW_NEW_NOTE = "new-note"
+    const val VIEW_ALERTS = "alerts"
 
     /** Het overzicht van een lijstwidget (de sleutel van een [WidgetSource], zoals `project:<id>`): zie [source]. */
     const val EXTRA_SOURCE = "io.github.wnijhof.tickory.extra.SOURCE"
@@ -33,9 +34,16 @@ object DeepLink {
     /** Mag dit fragment in een webadres en in een stukje JavaScript? Alleen letters, cijfers, "-", "_" en "=" (base64url past daarin). */
     fun isSafe(fragment: String?): Boolean = fragment != null && SAFE.matches(fragment)
 
-    /** Een taak opent met `task=<id>`; de "taak" van een herinnering op een notitie (note_<id>, zie NoteReminders) met `note=<id>`. */
+    /**
+     * Een taak opent met `task=<id>`; de "taak" van een herinnering op een notitie (note_<id>, zie NoteReminders) met `note=<id>`, die van
+     * een losse herinnering (alert_<id>, zie AlertReminders) met `alert=<id>`.
+     */
     fun task(id: String?): String? = id?.takeIf(Ids::isSafeId)?.let {
-        if (NoteReminders.isNote(it)) "note=${NoteReminders.noteId(it)}" else "task=$it"
+        when {
+            NoteReminders.isNote(it) -> "note=${NoteReminders.noteId(it)}"
+            AlertReminders.isAlert(it) -> "alert=${AlertReminders.alertId(it)}"
+            else -> "task=$it"
+        }
     }
 
     /** Een melding bij samenwerken: de web-app zet hem op gelezen en opent de taak of het project (zie client/ui/inbox.js). */
@@ -49,9 +57,9 @@ object DeepLink {
         else -> "add"
     }
 
-    /** `view=today` (of upcoming, inbox, notes) opent dat overzicht, `note=new` een nieuwe notitie; een andere waarde niets. */
+    /** `view=today` (of upcoming, inbox, notes, alerts) opent dat overzicht, `note=new` een nieuwe notitie; een andere waarde niets. */
     fun view(target: String?): String? = when (target) {
-        VIEW_TODAY, VIEW_UPCOMING, VIEW_INBOX, VIEW_NOTES, VIEW_PRODUCTIVITY -> "view=$target"
+        VIEW_TODAY, VIEW_UPCOMING, VIEW_INBOX, VIEW_NOTES, VIEW_PRODUCTIVITY, VIEW_ALERTS -> "view=$target"
         VIEW_NEW_NOTE -> "note=new"
         else -> null
     }

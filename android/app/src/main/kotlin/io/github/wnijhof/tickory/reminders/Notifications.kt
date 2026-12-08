@@ -19,6 +19,7 @@ import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
 import io.github.wnijhof.tickory.MainActivity
 import io.github.wnijhof.tickory.R
+import io.github.wnijhof.tickory.core.AlertReminders
 import io.github.wnijhof.tickory.core.DueText
 import io.github.wnijhof.tickory.core.Ids
 import io.github.wnijhof.tickory.core.Lang
@@ -102,6 +103,11 @@ object Notifications {
      * @param quiet zonder geluid: voor het bijwerken van een melding die er al stond
      */
     fun show(context: Context, reminder: PlannedReminder, note: String? = null, actions: Actions = Actions.BOTH, quiet: Boolean = false) {
+        // een losse herinnering heeft haar eigen melding: scherm aan, pop-up, wekkergeluid (zie AlertAlarm)
+        if (AlertReminders.isAlert(reminder.taskId)) {
+            AlertAlarm.show(context, reminder, quiet)
+            return
+        }
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
             ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
         ) {

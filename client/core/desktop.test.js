@@ -31,6 +31,22 @@ test('het thema: alleen thema en accent gaan naar de app, en een keuze in de app
   assert.equal(desktopBridge(undefined).setAppearance({ theme: 'dark', accent: 'teal' }), undefined, 'zonder app: niets');
 });
 
+test('de pop-up van losse herinneringen: alleen een desktop-app die het kent; aan/uit gaat als echte true/false', async () => {
+  const old = desktopBridge({ testNotification: async () => ({ ok: true }) });
+  assert.equal(old.canAlertPopup(), false, 'een desktop-app van vóór 0.14');
+  assert.deepEqual(await old.setAlertPopup(true), { ok: false });
+  assert.deepEqual(await old.testAlert(), { ok: false });
+  const sent = [];
+  const b = desktopBridge({ setAlertPopup: async (on) => { sent.push(on); return { ok: true }; }, testAlert: async () => ({ ok: true }) });
+  assert.equal(b.canAlertPopup(), true);
+  assert.deepEqual(await b.setAlertPopup('ja'), { ok: true });
+  await b.setAlertPopup(false);
+  assert.deepEqual(sent, [false, false], 'alleen echt true zet de pop-up aan');
+  await b.setAlertPopup(true);
+  assert.deepEqual(sent, [false, false, true]);
+  assert.deepEqual(await b.testAlert(), { ok: true });
+});
+
 test('het losse venster Taak toevoegen herkent zichzelf aan ?desktop=quickadd', () => {
   assert.equal(isDesktopQuickAdd('?desktop=quickadd'), true);
   assert.equal(isDesktopQuickAdd('?desktop=iets'), false);

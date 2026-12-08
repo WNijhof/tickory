@@ -68,6 +68,8 @@ import { viewPrefs } from './viewPrefs.js';
 import { installFind, isFindRoute } from './find.js';
 import { installBottomNav } from './bottomNav.js';
 import { installNotes, isNotesRoute, noteIdFromHash } from './notes.js';
+import { installAlerts, isAlertsRoute } from './alerts.js';
+import { alertIdFromHash } from '../core/alerts.js';
 import { listOptionsDialog } from './listOptionsDialog.js';
 import { installInbox } from './inbox.js';
 import { installActivity } from './activity.js';
@@ -89,7 +91,7 @@ const getToken = () => backend.getToken();
 function loadRoute() {
   try {
     const r = JSON.parse(localStorage.getItem(ROUTE_KEY) ?? 'null');
-    if (r && (['today', 'upcoming', 'project'].includes(r.type) || (r.type === 'note' && typeof r.id === 'string') || isFindRoute(r) || isCompletedRoute(r) || isProductivityRoute(r) || isNotesRoute(r) || isHelpRoute(r))) return r;
+    if (r && (['today', 'upcoming', 'project'].includes(r.type) || (r.type === 'note' && typeof r.id === 'string') || isFindRoute(r) || isCompletedRoute(r) || isProductivityRoute(r) || isNotesRoute(r) || isAlertsRoute(r) || isHelpRoute(r))) return r;
   } catch { /* ongeldige waarde: begin bij Vandaag */ }
   return { type: 'today' };
 }
@@ -138,6 +140,8 @@ const undo = createUndo();
 let selection;
 /** Notities (ui/notes.js): om een notitie te openen vanuit een melding. */
 let notesUi = null;
+/** Herinneringen (ui/alerts.js): om een herinnering te openen vanuit een melding of de pop-up, en "+" op een telefoon. */
+let alertsUi = null;
 /** Het productiviteitsoverzicht (ui/productivity.js): ook voor de samenvatting boven Vandaag. */
 let productivity = null;
 /** De menubalk onderaan op een telefoon (ui/bottomNav.js). */
@@ -551,6 +555,8 @@ const handlers = {
     return true;
   },
 
+  /** Een nieuwe losse herinnering (ui/alerts.js): de "+" op een telefoon in Herinneringen. */
+  newAlert: () => alertsUi?.newAlert(),
   /** Tekent het scherm opnieuw (voor onderdelen met eigen schermtoestand, zoals de gekozen maand van de kalender). */
   refresh: () => render(),
   /** Blijft een afgevinkte taak in deze kolom staan (Voltooide taken tonen, onder Sorteren)? Dan klapt haar regel niet dicht (ui/render.js). */
@@ -1321,6 +1327,13 @@ function openTaskFromHash() {
     notesUi?.openNote(noteId);
     return;
   }
+  // #alert=<id>: een herinnering (een melding, de pop-up op Android of de desktop-app)
+  const alertId = alertIdFromHash(location.hash);
+  if (alertId) {
+    history.replaceState(null, '', `${location.pathname}${location.search}`);
+    alertsUi?.openAlert(alertId);
+    return;
+  }
   const id = taskIdFromHash(location.hash);
   if (!id) {
     openAddFromHash();
@@ -1540,6 +1553,8 @@ async function boot() {
     { id: 'completed', label: t('cmd.goCompleted'), icon: 'completed', run: () => navigate({ type: 'completed' }) },
     { id: 'notes', label: t('cmd.goNotes'), icon: 'note', run: () => navigate({ type: 'notes' }) },
     { id: 'new-note', label: t('cmd.newNote'), icon: 'note', keys: ['N'], run: () => notesUi?.newNote() },
+    { id: 'alerts', label: t('cmd.goAlerts'), icon: 'alarm', words: ['herinnering', 'reminder', 'wekker', 'alarm'], run: () => navigate({ type: 'alerts' }) },
+    { id: 'new-alert', label: t('cmd.newAlert'), icon: 'alarm', words: ['herinnering', 'reminder', 'wekker', 'alarm'], run: () => alertsUi?.newAlert() },
     { id: 'productivity', label: t('cmd.goProductivity'), icon: 'chart', words: ['doel', 'goal', 'karma'], run: () => navigate(productivityRoute(shownRoute())) },
     { id: 'filters', label: t('cmd.goFilters'), icon: 'funnel', run: () => navigate({ type: 'filters' }) },
     { id: 'labels', label: t('cmd.goLabels'), icon: 'tag', run: () => navigate({ type: 'labels' }) },
@@ -1558,6 +1573,7 @@ async function boot() {
   installCompleted({ store, handlers, getRoute: shownRoute, header: productivity.completedHeader, api }); // het overzicht Voltooid (ui/completed.js), direct onder Binnenkort, vóór Meldingen (ui/inbox.js) en Filters en Labels
   installInbox({ store, actions, handlers, navigate, getRoute: shownRoute, openNote: (id) => notesUi?.openNote(id) }); // meldingen bij samenwerken (ui/inbox.js)
   notesUi = installNotes({ store, actions, handlers, getRoute: shownRoute, cleanUp: !backend.demo, api }); // notities (ui/notes.js), onder Meldingen
+  alertsUi = installAlerts({ store, actions, handlers, getRoute: shownRoute }); // losse herinneringen (ui/alerts.js), onder Notities
   activityUi = installActivity({ store, api, handlers, navigate, getRoute: () => ui.route }); // het activiteitenlogboek van een project (ui/activity.js)
   installHelp({ navigate, invalidate }); // de handleiding in de app (ui/help.js), via Instellingen › Handleiding of #help
   // slepen en verplaatsen van taken en projecten, ook met het toetsenbord (ui/dragdrop.js)
@@ -1673,6 +1689,7 @@ async function boot() {
   navigator.serviceWorker?.addEventListener('message', (e) => {
     if (e.data?.type === 'open-task' && typeof e.data.id === 'string') openTaskById(e.data.id);
     if (e.data?.type === 'open-note' && typeof e.data.id === 'string') notesUi?.openNote(e.data.id);
+    if (e.data?.type === 'open-alert' && typeof e.data.id === 'string') alertsUi?.openAlert(e.data.id);
   });
 
   if ('serviceWorker' in navigator && !backend.demo) {

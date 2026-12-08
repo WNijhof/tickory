@@ -1147,7 +1147,8 @@ textarea.task-title-input:focus-visible, textarea.task-description:focus-visible
 body[data-hide-nav~="upcoming"] [data-fk="nav-upcoming"],
 body[data-hide-nav~="completed"] [data-fk="nav-completed"],
 body[data-hide-nav~="notifications"] [data-fk="nav-notifications"],
-body[data-hide-nav~="notes"] [data-fk="nav-notes"], body[data-hide-nav~="notes"] .nav-sub-notes { display: none; }
+body[data-hide-nav~="notes"] [data-fk="nav-notes"], body[data-hide-nav~="notes"] .nav-sub-notes,
+body[data-hide-nav~="alerts"] [data-fk="nav-alerts"], body[data-hide-nav~="alerts"] .nav-sub-alerts { display: none; }
 
 /* Instellingen › Algemeen: de drie keuzes voor de balk onderaan naast elkaar (op een smal scherm onder elkaar) */
 .general-tabs { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }

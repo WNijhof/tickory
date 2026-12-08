@@ -88,6 +88,7 @@ test('de Engelse teksten zijn ook echt vertaald (alleen bewust gelijke teksten z
     'import.count.labels',
     'listopt.sort.deadline', 'listopt.group.deadline', 'listopt.group.label', 'listopt.group.project',
     'note.tb.code', 'note.tb.link', 'note.labels', 'note.bg.indigo', 'note.bg.code', 'note.slash.check', 'note.slash.link',
+    'alert.labels', 'alert.group.later', 'alert.unit.week',
   ]);
   for (const key of Object.keys(nl)) {
     const equal = JSON.stringify(nl[key]) === JSON.stringify(en[key]);

@@ -48,6 +48,7 @@ import { swipeScenario } from './e2e-swipe.ts';
 import { repeatScenario } from './e2e-repeat.ts';
 import { inviteScenario } from './e2e-invite.ts';
 import { sessionScenario } from './e2e-session.ts';
+import { alertsScenario } from './e2e-alerts.ts';
 import { notesScenario } from './e2e-notes.ts';
 import { splitScenario } from './e2e-split.ts';
 import { oidcScenario } from './e2e-oidc.ts';
@@ -532,6 +533,13 @@ try {
     await stopServer();
     process.exit(process.exitCode ?? 0);
   }
+  // losse herinneringen (scripts/e2e-alerts.ts); met E2E_ALERTS_ONLY=1 alleen dat onderdeel
+  if (process.env.E2E_ALERTS_ONLY) {
+    try { await alertsScenario(notifyCtx()); console.log('ALLEEN HERINNERINGEN: GESLAAGD'); } catch (err) { console.error(err); if (consoleErrors.length) console.error(consoleErrors.slice(-10).join(' | ')); await shot('MISLUKT-herinneringen'); process.exitCode = 1; }
+    browser.kill();
+    await stopServer();
+    process.exit(process.exitCode ?? 0);
+  }
   // notities (scripts/e2e-notes.ts); met E2E_NOTES_ONLY=1 alleen dat onderdeel, om er snel aan te kunnen werken
   if (process.env.E2E_NOTES_ONLY) {
     try { await notesScenario({ ...notifyCtx(), startServer, stopServer, workDir }); console.log('ALLEEN NOTITIES: GESLAAGD'); } catch (err) { console.error(err); if (consoleErrors.length) console.error(consoleErrors.slice(-10).join(' | ')); await shot('MISLUKT-notities'); process.exitCode = 1; }
@@ -854,7 +862,7 @@ try {
 
   // zijbalk en projectscherm
   await waitFor(`document.getElementById('view-title').textContent === 'Thuis'`, 'project Thuis in het Engels');
-  assert.deepEqual(await texts('.nav-item .nav-label'), ['Inbox', 'Today', 'Upcoming', 'Completed', 'Notifications', 'Notes', 'Thuis', 'Alice']);
+  assert.deepEqual(await texts('.nav-item .nav-label'), ['Inbox', 'Today', 'Upcoming', 'Completed', 'Notifications', 'Notes', 'Reminders', 'Thuis', 'Alice']);
   assert.deepEqual(await texts('.nav-heading span, .sidebar-footer .nav-count'), ['Projects', 'Settings']);
   assert.deepEqual(await evaluate(`[document.getElementById('sidebar').getAttribute('aria-label'), document.querySelector('.nav').getAttribute('aria-label'), document.getElementById('bottom-nav').getAttribute('aria-label'), document.querySelector('.nav-heading button').title, document.querySelector('.nav-shared').title, document.getElementById('sync-status').title]`),
     ['Navigation', 'Views', 'Main menu', 'Add project', 'Shared project', 'Click to sync now']);
@@ -1179,7 +1187,7 @@ try {
   await clickText('Nederlands');
   await waitFor(`!document.querySelector('dialog[open]') && document.documentElement.lang === 'nl'`, 'terug naar Nederlands');
   assert.equal(await evaluate(`localStorage.getItem('tickory.lang')`), 'nl');
-  assert.deepEqual(await texts('.nav-item .nav-label'), ['Inbox', 'Vandaag', 'Aankomend', 'Voltooid', 'Meldingen', 'Notities', 'Thuis', 'Alice']);
+  assert.deepEqual(await texts('.nav-item .nav-label'), ['Inbox', 'Vandaag', 'Aankomend', 'Voltooid', 'Meldingen', 'Notities', 'Herinneringen', 'Thuis', 'Alice']);
   assert.deepEqual(await texts('.nav-heading span, .sidebar-footer .nav-count'), ['Projecten', 'Instellingen']);
   assert.deepEqual(await buttons('.view-actions'), ['Sorteren', 'Lijst', 'Bord', 'Kalender', 'Voltooid', 'Opmerkingen', 'Gedeeld', 'Project…']);
   assert.deepEqual(await buttons('.toolbar'), ['Sectie toevoegen']);
@@ -1424,7 +1432,7 @@ try {
 
   await nav('Thuis');
   await waitFor(`document.getElementById('view-title').textContent === 'Thuis'`, 'Thuis');
-  assert.deepEqual(await labelsOfNav(), ['Inbox', 'Vandaag', 'Aankomend', 'Voltooid', 'Meldingen', 'Notities', 'Thuis', 'Alice'], 'de Inbox staat bovenaan, dan Vandaag en Aankomend (en Meldingen: Thuis is gedeeld), dan de projecten');
+  assert.deepEqual(await labelsOfNav(), ['Inbox', 'Vandaag', 'Aankomend', 'Voltooid', 'Meldingen', 'Notities', 'Herinneringen', 'Thuis', 'Alice'], 'de Inbox staat bovenaan, dan Vandaag en Aankomend (en Meldingen: Thuis is gedeeld), dan de projecten');
   await click('.nav-heading button');
   await waitFor(`document.querySelector('dialog[open] h2')?.textContent === 'Nieuw project'`, 'projectvenster');
   assert.equal(await evaluate(`document.querySelectorAll('dialog[open] input[name="project-color"]').length`), 16, 'zestien kleuren');
@@ -1441,7 +1449,7 @@ try {
   const tuin = projectOnServer('Tuin');
   assert.deepEqual([tuin.color, tuin.is_favorite, tuin.parent_id], ['green', true, thuisId], 'kleur, favoriet en bovenliggend project staan op de server');
   assert.deepEqual(await texts('.nav-heading span'), ['Favorieten', 'Projecten']);
-  assert.deepEqual(await labelsOfNav(), ['Inbox', 'Vandaag', 'Aankomend', 'Voltooid', 'Meldingen', 'Notities', 'Tuin', 'Thuis', 'Tuin', 'Alice'], 'Tuin staat bij de favorieten en onder Thuis');
+  assert.deepEqual(await labelsOfNav(), ['Inbox', 'Vandaag', 'Aankomend', 'Voltooid', 'Meldingen', 'Notities', 'Herinneringen', 'Tuin', 'Thuis', 'Tuin', 'Alice'], 'Tuin staat bij de favorieten en onder Thuis');
   assert.ok(await evaluate(`document.querySelector('.nav-row[data-depth="1"] .dot').classList.contains('pc-green')`), 'het bolletje heeft de kleur van het project');
   assert.equal(await evaluate(`document.querySelector('#view-lead .dot').classList.contains('pc-green')`), true, 'ook in de kop');
   await shot('zijbalk-projecten');
@@ -1450,12 +1458,12 @@ try {
   await click('button.nav-toggle');
   await waitFor(SYNCED, 'gesynchroniseerd');
   assert.equal(projectOnServer('Thuis').is_collapsed, true);
-  assert.deepEqual(await labelsOfNav(), ['Inbox', 'Vandaag', 'Aankomend', 'Voltooid', 'Meldingen', 'Notities', 'Tuin', 'Thuis', 'Alice'], 'Tuin is niet meer onder Thuis te zien');
+  assert.deepEqual(await labelsOfNav(), ['Inbox', 'Vandaag', 'Aankomend', 'Voltooid', 'Meldingen', 'Notities', 'Herinneringen', 'Tuin', 'Thuis', 'Alice'], 'Tuin is niet meer onder Thuis te zien');
   assert.equal(await evaluate(`document.querySelector('button.nav-toggle').getAttribute('aria-expanded')`), 'false');
   await click('button.nav-toggle');
   await waitFor(SYNCED, 'gesynchroniseerd');
   assert.equal(projectOnServer('Thuis').is_collapsed, false);
-  assert.equal((await labelsOfNav()).length, 10);
+  assert.equal((await labelsOfNav()).length, 11);
   // bewerken via het projectmenu: kleur en favoriet
   await clickText('Project…');
   await waitFor(`document.querySelector('dialog[open] .menu')`, 'projectmenu');
@@ -1713,6 +1721,9 @@ try {
 
   // ---- 8g1f. twee lijsten of notities naast elkaar (scripts/e2e-split.ts) ----
   await splitScenario(notifyCtx());
+
+  // ---- 8g1g. losse herinneringen (scripts/e2e-alerts.ts) ----
+  await alertsScenario(notifyCtx());
 
   // ---- 8g2. bijlagen (scripts/e2e-attachments.ts) ----
   await attachmentScenario({
@@ -2536,7 +2547,7 @@ try {
   })()`);
   assert.deepEqual(sheet.box, [0, 0, 390, true], `Bladeren vult het scherm boven de balk: ${sheet.box}`);
   assert.deepEqual([sheet.first, sheet.focus], ['search-field', 'search-field'], 'zoeken staat bovenaan, en de focus begint daar');
-  for (const name of ['Voltooid', 'Meldingen', 'Notities', 'Filters', 'Labels', 'Projecten', 'Thuis']) assert.ok(sheet.items.includes(name), `${name} staat in Bladeren: ${sheet.items}`);
+  for (const name of ['Voltooid', 'Meldingen', 'Notities', 'Herinneringen', 'Filters', 'Labels', 'Projecten', 'Thuis']) assert.ok(sheet.items.includes(name), `${name} staat in Bladeren: ${sheet.items}`);
   assert.deepEqual(sheet.views, [], 'Inbox, Vandaag en Aankomend staan niet nog eens in Bladeren');
   assert.equal(sheet.state, true, 'Bladeren is een stap in de geschiedenis (de terugknop sluit het)');
   assert.equal(sheet.inert, true, 'wat Bladeren afdekt, is niet te bereiken met Tab of een schermlezer');

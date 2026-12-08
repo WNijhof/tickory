@@ -24,7 +24,10 @@ export function androidBridge(host = globalThis.window?.TickoryAndroid) {
     remindersChanged: () => call('remindersChanged'),
     /** Meldt dat iets is veranderd dat in de widgets van de Android-app staat (taken, projecten, volgorde); de app ververst ze. */
     widgetsChanged: () => call('widgetsChanged'),
-    /** @returns {{ notifications: boolean, exactAlarms: boolean, batteryOptimized: boolean, appVersion: string, urgent?: boolean, urgentBypassDnd?: boolean } | null} */
+    /**
+     * @returns {{ notifications: boolean, exactAlarms: boolean, batteryOptimized: boolean, appVersion: string, urgent?: boolean, urgentBypassDnd?: boolean,
+     *   alertPopup?: boolean, alertInsistent?: boolean, alertFullScreen?: boolean, alertOverlay?: boolean } | null}
+     */
     status() {
       try {
         const raw = call('notificationStatus');
@@ -43,6 +46,15 @@ export function androidBridge(host = globalThis.window?.TickoryAndroid) {
     setUrgentReminders: (on) => call('setUrgentReminders', Boolean(on)),
     /** Het scherm van Android voor het kanaal Dringende herinneringen ("Niet storen negeren"). */
     openUrgentSettings: () => call('openUrgentSettings'),
+    // ---- losse herinneringen (Herinneringen, SPEC 5r): de pop-up over het scherm, zie AlertAlarm.kt ----
+    /** Kent de app de pop-up van losse herinneringen? (Een oudere versie niet: dan staan de keuzes er niet.) */
+    canAlertPopup: () => typeof host?.setAlertPopup === 'function',
+    /** Losse herinneringen als pop-up over het scherm, ook vergrendeld (aan), of als gewone melding (uit). Alleen op dit toestel. */
+    setAlertPopup: (on) => call('setAlertPopup', Boolean(on)),
+    /** Het geluid blijft herhalen tot je reageert. Alleen op dit toestel. */
+    setAlertInsistent: (on) => call('setAlertInsistent', Boolean(on)),
+    /** Het scherm van Android om iets toe te staan: 'fullscreen' (schermvullende meldingen), 'overlay' (over andere apps) of 'channel' (geluid). */
+    openAlertSettings: (which) => call('openAlertSettings', String(which)),
     changeServer: () => call('changeServer'),
     /** Kan de app een bijlage zelf ophalen en aan een andere app geven? (Een oudere versie van de app kan dat niet.) */
     canOpenAttachments: () => typeof host?.openAttachment === 'function',
@@ -174,6 +186,12 @@ export function reminderFingerprint(view, userId) {
   for (const n of view.notes?.values() ?? []) {
     if (!n.remind_at || (n.owner_id && userId && n.owner_id !== userId)) continue; // een gedeelde notitie: de herinnering is van de eigenaar
     lines.push(['note', n.id, n.remind_at, n.remind_repeat ?? '', n.trashed_at ? 1 : 0, n.title ?? '', (n.content ?? '').slice(0, 80)].join('\u0001'));
+  }
+  // losse herinneringen (de app plant ze zelf vanuit de regel, zie AlertReminders.kt): alles wat bepaalt wanneer en wat er afgaat
+  for (const a of view.alerts?.values() ?? []) {
+    if (a.owner_id && userId && a.owner_id !== userId) continue;
+    lines.push(['alert', a.id, a.at, JSON.stringify(a.repeat ?? null), a.until ?? '', a.advance ?? '', a.skip_until ?? '', a.done_at ?? '',
+      a.title ?? '', (a.description ?? '').slice(0, 200), (a.labels ?? []).join(',')].join('\u0001'));
   }
   // meldingen bij samenwerken: de app toont nieuwe als melding op het toestel en haalt gelezen weg (zie android/README.md)
   for (const n of view.notifications?.values() ?? []) {

@@ -21,8 +21,9 @@ Todoist was het voorbeeld voor wat de app kan; de code, beelden en teksten zijn 
 | `lib/toast.mjs` | De melding van Windows (ToastGeneric met knoppen) en de adressen `tickory://open?task=|note=|notification=|view=…` en `tickory://complete|snooze?task=…` |
 | `lib/i18n.mjs` | De teksten van de app zelf, Nederlands en Engels |
 | `lib/appearance.mjs` | Het thema (zoals het apparaat, licht, donker) en de accentkleur, met de lijst uit `client/core/theme.js` |
+| `lib/alertPopup.mjs` | Wat de pop-up van een losse herinnering toont (kop, wanneer, herhaling, volgende keer) en wat Volgende overslaan en Sluimeren doen |
 | `lib/appUpdate.mjs` | Stil bijwerken: naar welke versie (die van de server), de feed van die release, en wanneer de app mag herstarten |
-| `pages/` | De eigen schermen: het serveradres kiezen en de instellingen |
+| `pages/` | De eigen schermen: het serveradres kiezen, de instellingen en de pop-up van losse herinneringen (`alert.*`) |
 
 In de web-client: `client/core/desktop.js` (de brug) en `installDesktopQuickAdd` in `client/ui/app.js` (het losse venster Taak toevoegen,
 `?desktop=quickadd`: alleen het venster, op een doorzichtig venster zoals bij Todoist).
@@ -37,6 +38,14 @@ gaan via het protocol `tickory://`, zodat ze ook werken als de melding uit het A
 eigen uuid en `if_due` (de datum van de taak toen de melding verscheen, in het adres als `due=`; ook na uitstellen bewaard), zodat een
 oude melding van een terugkerende taak die intussen al is afgevinkt niet ook de volgende keer afvinkt, Uitstellen plant de herinnering opnieuw op deze pc (zo lang als in Instellingen › Herinneringen gekozen). In de web-app staat
 onder Instellingen › Herinneringen een testmelding (`desktop:test-notification`) en een knop naar de meldingen van Windows.
+
+**Losse herinneringen** (SPEC 5r). De app haalt ook `alerts` op (een server van vóór 0.14 weigert dat met 400: dan opnieuw zonder) en plant
+elke keer en vooraankondiging zelf (`planAlertReminders` in `lib/reminderPlan.mjs`). Ze komen in een eigen pop-upvenster (`pages/alert.html`,
+`alert.js`, `alert-preload.cjs`, de tekst uit `lib/alertPopup.mjs`): zonder rand, bovenop alles (`screen-saver`), midden op het scherm van de
+muis, met een kort geluid, zonder het toetsenbord over te nemen (`showInactive`) en knipperend op de taakbalk. Sluimeren bewaart een
+sluimer alleen op deze pc (`alertSnoozes` in de instellingen); Volgende overslaan, Afronden en Verwijderen gaan naar de server. Uit
+(Instellingen › Herinneringen): een melding van Windows die blijft staan. De rooktest (`TICKORY_DESKTOP_ALERT=1` met
+`TICKORY_DESKTOP_SHOT`) laat herinneringen van een testserver afgaan en bedient de pop-up buiten beeld.
 
 Rooktest van de meldingen (buiten beeld, meldingen naar `notifications.json`): `TICKORY_DESKTOP_NOTIFY=1` opent Instellingen ›
 Herinneringen, stuurt de testmelding en legt in `notify.json` vast wat de app ophaalde en plande.

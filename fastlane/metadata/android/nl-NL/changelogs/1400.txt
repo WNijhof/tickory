@@ -1,0 +1,2 @@
+- Nieuw: Herinneringen, los van taken. Een herinnering gaat af als een wekker: het scherm gaat aan, ook als de telefoon vergrendeld is, en ze komt als pop-up over het hele scherm, met geluid.
+- Herhalen elk uur, elke dag, week, maand of elk jaar, met een vooraankondiging, sluimeren, overslaan en afronden.

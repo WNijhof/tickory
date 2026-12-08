@@ -139,7 +139,7 @@ export function deleteAccount(db: DatabaseSync, userId: string, removeFiles: (id
     // wat alleen de eigenaar ziet (labels zijn in stap 1 al overal van de taken gehaald). Niet note_files op owner_id: dat is wie
     // het bestand toevoegde, en een foto die je in de notitie van een ander zette blijft daar (zoals een opmerking in een project
     // van een ander); de bestanden van je eigen notities gingen hierboven al weg.
-    for (const table of ['labels', 'filters', 'places', 'templates', 'reminders', 'notifications', 'user_settings']) {
+    for (const table of ['labels', 'filters', 'places', 'templates', 'reminders', 'alerts', 'notifications', 'user_settings']) {
       if (tableExists(db, table)) del(`DELETE FROM ${table} WHERE owner_id = ?`, userId);
     }
     // Blijven als spoor (alleen id's, geen inhoud): je lidmaatschappen van projecten van anderen en de delingen van je notities.

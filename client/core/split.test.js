@@ -9,7 +9,7 @@ const home = { type: 'project', id: 'project-thuis-1' };
 const notes = { type: 'notes' };
 
 test('wat rechts kan staan: lijsten en notities, niet zoeken, instellingen of de handleiding', () => {
-  for (const r of [today, { type: 'upcoming' }, work, { type: 'filter', id: 'filter-aaaa1111' }, { type: 'label', id: 'label-bbbb2222' }, notes, { type: 'notes', id: 'archive' }, { type: 'notes', id: 'label:label-1' }, { type: 'note', id: 'note-aaaa1111' }]) {
+  for (const r of [today, { type: 'upcoming' }, work, { type: 'filter', id: 'filter-aaaa1111' }, { type: 'label', id: 'label-bbbb2222' }, notes, { type: 'notes', id: 'archive' }, { type: 'notes', id: 'label:label-1' }, { type: 'note', id: 'note-aaaa1111' }, { type: 'alerts' }, { type: 'alerts', id: 'done' }, { type: 'alerts', id: 'label:label-1' }]) {
     assert.equal(canShowBeside(r), true, JSON.stringify(r));
   }
   for (const r of [null, {}, { type: 'help' }, { type: 'productivity' }, { type: 'search' }, { type: 'completed' }, { type: 'project' }, { type: 'project', id: 'a b' }, { type: 'note', id: '<x>' }]) {

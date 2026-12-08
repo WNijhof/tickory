@@ -33,6 +33,7 @@ function tabOfRoute(route, inboxId) {
     case 'upcoming': return 'upcoming';
     case 'project': return inboxId && route.id === inboxId ? 'inbox' : null;
     case 'notes': return 'notes';
+    case 'alerts': return 'alerts';
     case 'notifications': return 'notifications';
     case 'completed': return route.id ? null : 'completed';
     case 'filters': case 'filter': return 'filters';
@@ -45,7 +46,7 @@ function tabOfRoute(route, inboxId) {
 export function routeOfTab(tab, inboxId) {
   switch (tab) {
     case 'inbox': return inboxId ? { type: 'project', id: inboxId } : null;
-    case 'today': case 'upcoming': case 'notes': case 'notifications': case 'completed': case 'filters': case 'labels': return { type: tab };
+    case 'today': case 'upcoming': case 'notes': case 'alerts': case 'notifications': case 'completed': case 'filters': case 'labels': return { type: tab };
     default: return null;
   }
 }
@@ -57,13 +58,15 @@ export function routeOfTab(tab, inboxId) {
  * tijdens het selecteren: dan staat de actiebalk onderaan).
  * @param {{ type: string, id?: string }} route
  * @param {{ view: object, userId?: string | null, inboxId?: string | null, browseOpen?: boolean, selecting?: boolean }} options
- * @returns {null | { projectId?: string } | { due: 'today' } | { text: string } | {}}
+ * In Herinneringen maakt "+" een nieuwe herinnering (`{ alert: true }`), zoals de ronde knop van een herinneringen-app.
+ * @returns {null | { projectId?: string } | { due: 'today' } | { text: string } | { alert: true } | {}}
  */
 export function fabTarget(route, { view, userId = null, inboxId = null, browseOpen = false, selecting = false }) {
   if (!inboxId || browseOpen || selecting || !route) return null;
   switch (route.type) {
     case 'today': return { due: 'today' };
     case 'upcoming': return {};
+    case 'alerts': return route.id === 'done' ? null : { alert: true };
     case 'filter': return view.filters?.has(route.id) ? {} : null;
     case 'label': {
       const label = view.labels?.get(route.id);

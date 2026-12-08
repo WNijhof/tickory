@@ -19,6 +19,10 @@ export const DEFAULTS = Object.freeze({
   appearance: null,
   shown: Object.freeze([]),
   snoozes: Object.freeze([]),
+  // losse herinneringen (Herinneringen): als pop-up bovenop alle vensters (zoals een herinneringen-app), of als melding van Windows
+  alertPopup: true,
+  // gesluimerde losse herinneringen, alleen op deze pc (zie addAlertSnooze)
+  alertSnoozes: Object.freeze([]),
   // welke meldingen bij samenwerken de app al kent en welke er in beeld staan (zie inboxPlan.mjs)
   inbox: null,
 });
@@ -68,6 +72,8 @@ export function settingsOf(raw) {
     appearance: appearanceOf(v.appearance), // null: nog niets gekozen (dan volgt de app de web-app)
     shown: Array.isArray(v.shown) ? v.shown.filter((x) => typeof x === 'string' && x.length < 200).slice(-MAX_SHOWN) : [],
     snoozes: Array.isArray(v.snoozes) ? v.snoozes.filter(validSnooze).slice(-MAX_SNOOZES) : [],
+    alertPopup: typeof v.alertPopup === 'boolean' ? v.alertPopup : DEFAULTS.alertPopup,
+    alertSnoozes: Array.isArray(v.alertSnoozes) ? v.alertSnoozes.filter(validAlertSnooze).slice(-MAX_SNOOZES) : [],
     inbox: inboxStateOf(v.inbox),
   };
 }
@@ -92,6 +98,24 @@ export function addSnooze(settings, { id, taskId, reminderId = null, at, due = n
 }
 
 export const removeSnooze = (settings, id) => ({ ...settings, snoozes: settings.snoozes.filter((s) => s.id !== id) });
+
+const FLOATING = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/;
+const validAlertSnooze = (s) => Boolean(s && typeof s === 'object' && SNOOZE_ID.test(s.id ?? '') && SNOOZE_ID.test(s.alertId ?? '')
+  && typeof s.advance === 'boolean' && typeof s.occurrence === 'string' && FLOATING.test(s.occurrence) && Number.isFinite(s.at));
+
+/**
+ * Een gesluimerde losse herinnering (Sluimeren in de pop-up): alleen op deze pc, zoals op Android; op de server verandert niets, dus
+ * op de telefoon en in de browser gaat hij niet nog eens af. `occurrence` is de keer waar de melding bij hoort (voor Volgende
+ * overslaan), `advance` of het de vooraankondiging was. Een eerdere sluimer van dezelfde melding vervalt.
+ */
+export function addAlertSnooze(settings, { id, alertId, advance = false, occurrence, at }) {
+  const entry = { id, alertId, advance, occurrence, at };
+  if (!validAlertSnooze(entry)) return settings;
+  const rest = settings.alertSnoozes.filter((s) => !(s.alertId === alertId && s.advance === advance && s.occurrence === occurrence));
+  return { ...settings, alertSnoozes: [...rest, entry].slice(-MAX_SNOOZES) };
+}
+
+export const removeAlertSnooze = (settings, id) => ({ ...settings, alertSnoozes: settings.alertSnoozes.filter((s) => s.id !== id) });
 
 /** Onthoud dat deze melding (herinnering|moment) getoond is; de oudste vallen eraf. */
 export function markShown(settings, key) {

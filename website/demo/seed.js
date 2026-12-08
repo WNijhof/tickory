@@ -120,6 +120,15 @@ const EN = {
   'Fietsen in de schuur gezet': 'Put the bikes in the shed',
   'Kamer gestofzuigd': 'Vacuumed the bedroom',
   'Opa Kees': 'Grandpa Kees',
+  // Herinneringen
+  'Medicijnen innemen': 'Take my medication',
+  'Na het ontbijt, met een glas water.': 'After breakfast, with a glass of water.',
+  'Kliko aan de straat zetten': 'Put the bin out',
+  'Huur overmaken': 'Pay the rent',
+  'Verjaardag van opa Kees': "Grandpa Kees's birthday",
+  'Kaart sturen en bellen.': 'Send a card and give him a call.',
+  'Fiets ophalen bij de reparateur': 'Pick up the bike from the repair shop',
+  'Parkeervergunning verlengen': 'Renew the parking permit',
 };
 
 /**
@@ -463,6 +472,16 @@ export function createSeed(now = new Date(), { strict = false, language = 'nl' }
   notification(bram, 'comment', { task: boodschap }, 150, { comment: koffie });
   notification(bram, 'assigned', { task: stofzuigen }, 26 * 60);
   notification(mila, 'mention', { task: tent }, 40, { comment: lenen });
+
+  // ---- Herinneringen: losse herinneringen op een tijdstip, los van taken en zonder afvinken (SPEC 5r); alleen die van jou ----
+  const alertAt = (offset, time) => `${addDays(today, offset)}T${time}`;
+  const alert = (values) => run(anna, 'alert_add', { id: id('alert'), ...values });
+  alert({ title: w('Medicijnen innemen'), description: w('Na het ontbijt, met een glas water.'), at: alertAt(-14, '08:00'), repeat: { freq: 'daily' } });
+  alert({ title: w('Kliko aan de straat zetten'), at: alertAt(-14, '19:30'), repeat: { freq: 'weekly', byweekday: [2] } });
+  alert({ title: w('Huur overmaken'), at: `${today.slice(0, 8)}01T09:00`, repeat: { freq: 'monthly' }, advance: 1440 });
+  alert({ title: w('Verjaardag van opa Kees'), description: w('Kaart sturen en bellen.'), at: alertAt(12, '10:00'), repeat: { freq: 'yearly' }, advance: 10080 });
+  alert({ title: w('Fiets ophalen bij de reparateur'), at: alertAt(1, '16:30'), advance: 15 });
+  alert({ title: w('Parkeervergunning verlengen'), at: alertAt(-5, '10:00'), done_at: new Date(now.getTime() - 5 * 86_400_000).toISOString() });
 
   // ---- het activiteitenlogboek (zoals de server het zou hebben bijgehouden): wie maakte, deelde, voegde toe, vinkte af en reageerde ----
   const log = [];

@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="nl">
+<head>
+  <meta charset="utf-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Tickory</title>
+  <link rel="stylesheet" href="pages.css">
+  <link rel="stylesheet" href="alert.css">
+</head>
+<body class="alert-page">
+  <div id="card" class="alert-card" role="alertdialog" aria-labelledby="alert-title" aria-describedby="alert-when">
+    <header class="alert-top">
+      <img class="alert-icon" src="../assets/icon.png" alt="">
+      <span id="alert-header" class="alert-header"></span>
+      <span id="alert-counter" class="alert-counter" hidden></span>
+      <button id="alert-more" class="alert-more" type="button" aria-haspopup="menu" aria-expanded="false" data-t-label="alertMore">⋯</button>
+    </header>
+    <div id="alert-menu" class="alert-menu" role="menu" hidden>
+      <button id="menu-open" type="button" role="menuitem" data-t="alertOpen"></button>
+      <button id="menu-skip" type="button" role="menuitem" data-t="alertSkip"></button>
+      <button id="menu-complete" type="button" role="menuitem" data-t="alertComplete"></button>
+      <button id="menu-delete" type="button" role="menuitem" class="danger" data-t="alertDelete"></button>
+    </div>
+    <section class="alert-body">
+      <h1 id="alert-title" class="alert-title"></h1>
+      <p id="alert-when" class="alert-when"></p>
+      <p id="alert-description" class="alert-description"></p>
+      <p id="alert-repeat" class="alert-meta"></p>
+      <p id="alert-next" class="alert-meta"></p>
+      <p id="alert-labels" class="alert-meta"></p>
+    </section>
+    <p id="alert-status" class="alert-status" role="status"></p>
+    <div id="alert-confirm" class="alert-confirm" hidden>
+      <p id="confirm-text"></p>
+      <div class="buttons">
+        <button id="confirm-cancel" type="button" data-t="alertCancel"></button>
+        <button id="confirm-ok" type="button" class="primary"></button>
+      </div>
+    </div>
+    <div id="alert-actions" class="alert-actions">
+      <button id="alert-snooze" type="button" class="big" data-t="alertSnooze"></button>
+      <button id="alert-dismiss" type="button" class="big primary" data-t="alertDismiss"></button>
+    </div>
+    <div id="alert-snooze-panel" class="alert-snooze" hidden>
+      <h2 data-t="alertSnoozeTitle"></h2>
+      <button id="snooze-default" type="button" class="big primary"></button>
+      <div id="snooze-grid" class="snooze-grid"></div>
+      <label for="snooze-at" data-t="alertSnoozeCustom"></label>
+      <div class="snooze-custom">
+        <input id="snooze-at" type="datetime-local">
+        <button id="snooze-at-go" type="button" data-t="alertSnooze"></button>
+      </div>
+      <button id="snooze-back" type="button" class="snooze-back" data-t="alertBack"></button>
+    </div>
+  </div>
+  <script src="alert.js"></script>
+</body>
+</html>

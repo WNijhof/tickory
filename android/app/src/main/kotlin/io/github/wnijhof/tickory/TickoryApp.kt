@@ -8,5 +8,6 @@ class TickoryApp : Application() {
         super.onCreate()
         // Het kanaal moet bestaan voordat de eerste melding komt, en zo staat het ook meteen in de instellingen van Android.
         Notifications.ensureChannel(this)
+        io.github.wnijhof.tickory.reminders.AlertAlarm.ensureChannel(this)
     }
 }

@@ -1,0 +1,67 @@
+<!--
+title: Standalone reminders
+description: Reminders that go off on time, separate from your tasks: as a pop-up over everything (on Android also when your phone is locked, the screen turns on), with repeats, an early warning, snooze, skip and finish.
+-->
+<h1>Standalone reminders</h1>
+<p class="intro">Not everything is a task to tick off. "Take your pill at 8", "put the bin out on Tuesday evening", "take the cake out of the oven in ten minutes": in <x-ui k="alert.title"></x-ui> you set reminders that go off on time, as a pop-up over everything, and that come back by themselves when they repeat. They are just for you and are on all your devices.</p>
+<p>This part works like a reminder app: the reminder itself is what matters, not a list to work through. Looking for reminders on a task? Those are on the page <a href="reminders.html">Reminders</a>.</p>
+
+<h2 id="creating">Creating a reminder</h2>
+<ul>
+  <li>Choose <x-ui k="alert.title"></x-ui> in the sidebar (on a phone under <x-ui k="bottomNav.browse"></x-ui>, or make it a tab in the bottom bar) and then <x-ui k="alert.new"></x-ui>. On a phone the round <strong>+</strong> button on this screen creates a new reminder.</li>
+  <li>Give it a <x-ui k="alert.titleLabel"></x-ui> and, if you like, a <x-ui k="alert.descriptionLabel"></x-ui>: that is shown in the pop-up too.</li>
+  <li>Under <x-ui k="alert.when"></x-ui> pick a date and time, or a quick choice: <x-ui k="alert.quick.tenMinutes"></x-ui>, <x-ui k="alert.quick.hour"></x-ui>, <x-ui k="alert.quick.tonight"></x-ui>, <x-ui k="alert.quick.tomorrow"></x-ui> or <x-ui k="alert.quick.monday"></x-ui>. A new reminder starts on the next full hour (or the hour after, if that is less than fifteen minutes away).</li>
+  <li>At the bottom you see the repeat in words and <x-ui k="alert.nextTimes"></x-ui>, so you can check right away that it is right. A time that has already passed is not saved.</li>
+</ul>
+
+<h2 id="repeating">Repeating</h2>
+<p>Under <x-ui k="alert.repeat"></x-ui> you choose how often the reminder comes back. With <x-ui k="alert.every"></x-ui> you add a number, such as every 2 hours or every 3 weeks.</p>
+<ul>
+  <li><strong><x-ui k="alert.freq.hourly"></x-ui></strong>, optionally only on chosen days (for example drink water every hour, on weekdays only).</li>
+  <li><strong><x-ui k="alert.freq.daily"></x-ui></strong>.</li>
+  <li><strong><x-ui k="alert.freq.weekly"></x-ui></strong> on one or more days, such as Monday and Thursday.</li>
+  <li><strong><x-ui k="alert.freq.monthly"></x-ui></strong>: on the same date, on the first, second, third, fourth or <x-ui k="alert.nth.last"></x-ui> weekday (such as the last Friday), or <x-ui k="alert.month.dates"></x-ui> (for example the 1st and the 15th). A date a month does not have, such as the 31st, skips that month.</li>
+  <li><strong><x-ui k="alert.freq.yearly"></x-ui></strong>, for a birthday.</li>
+</ul>
+<p>With <x-ui k="alert.untilOn"></x-ui> the repeat stops after a date.</p>
+
+<h2 id="early-warning">An early warning</h2>
+<p>With <x-ui k="alert.advance"></x-ui> you get an extra notification before each time, from 5 minutes to a week ahead. Handy for a birthday (send a card a week before) or an appointment (leave fifteen minutes early).</p>
+
+<h2 id="going-off">When a reminder goes off</h2>
+<ul>
+  <li><strong>Android app:</strong> the screen turns on, also when your phone is locked, and the reminder appears as a full-screen pop-up, with the sound of an alarm clock. If you are using your phone, it appears over what you are doing (if you allow <em>Display over other apps</em>) or as a notification at the top. The notification cannot be swiped away: choose <strong>Dismiss</strong> or <strong>Snooze</strong>.</li>
+  <li><strong>Desktop app for Windows:</strong> a pop-up window in the middle of your screen, on top of all your windows (also a film or presentation in full screen), with a short sound. What you were typing carries on: click a button to choose. Several reminders at once are stacked ("1 of 2").</li>
+  <li><strong>Browser:</strong> a notification that stays until you click it. Turn notifications on under Settings › <x-ui k="settings.reminders"></x-ui>, at <x-ui k="notify.deviceTitle"></x-ui>.</li>
+</ul>
+<p>In the pop-up:</p>
+<ul>
+  <li><strong>Dismiss</strong>: seen. A repeat simply comes back next time.</li>
+  <li><strong>Snooze</strong>: for your usual snooze time (Settings › <x-ui k="settings.reminders"></x-ui>, <x-ui k="general.snooze"></x-ui>), a fixed choice from 5 minutes to a day, or until a time you choose. Snoozing only applies on that device.</li>
+  <li><strong>More</strong>: open the reminder in Tickory, and for a repeat <x-ui k="alert.skip"></x-ui> and <x-ui k="alert.completeRepeat"></x-ui>; also delete.</li>
+</ul>
+<p>Under Settings › <x-ui k="settings.reminders"></x-ui>, at <x-ui k="notify.deviceTitle"></x-ui>, you choose per device whether reminders come as a pop-up or as an ordinary notification. On Android you will also find keeping the sound going until you respond, and buttons for the permissions the pop-up needs; in the desktop app a button to test the pop-up.</p>
+
+<h2 id="the-list">The list</h2>
+<ul>
+  <li><x-ui k="alert.scope.active"></x-ui> shows what is still to come, in groups (<x-ui k="alert.group.today"></x-ui>, <x-ui k="alert.group.tomorrow"></x-ui>, <x-ui k="alert.group.week"></x-ui>, <x-ui k="alert.group.later"></x-ui>), in order of the next time. You see the time, the first line of the description, the repeat, the early warning and the labels.</li>
+  <li><x-ui k="alert.scope.done"></x-ui> shows what will not come back: a one-off reminder that went off, a repeat past its end date, and what you finished. <x-ui k="alert.reopen"></x-ui> turns a finished reminder back on; if there is no next time any more, you first pick a new time.</li>
+  <li>Click a reminder to edit it. Under <x-ui k="alert.more"></x-ui> (the three dots) you find <x-ui k="alert.skip"></x-ui>, <x-ui k="alert.complete"></x-ui>, <x-ui k="alert.reopen"></x-ui>, <x-ui k="alert.copy"></x-ui> and delete. You can undo skipping and finishing in the message at the bottom.</li>
+  <li>Search with the search field in the title, the description and the names of labels.</li>
+  <li>Give a reminder one or more of your labels. In the sidebar, your labels with reminders are listed under <x-ui k="alert.title"></x-ui>.</li>
+</ul>
+
+<h2 id="skip-and-finish">Skipping, finishing and changing</h2>
+<ul>
+  <li><x-ui k="alert.skip"></x-ui> skips one time; after that the repeat simply carries on.</li>
+  <li><x-ui k="alert.complete"></x-ui> stops the reminder completely: it no longer goes off and is listed under <x-ui k="alert.scope.done"></x-ui>.</li>
+  <li>Skipping, finishing, changing and deleting apply on all your devices. If you change the time or the repeat, the reminder starts afresh: a skipped time or finishing no longer applies.</li>
+</ul>
+
+<h2>Good to know</h2>
+<ul>
+  <li>A reminder goes off in your own time zone (Settings › <x-ui k="settings.reminders"></x-ui>, <x-ui k="notify.zoneTitle"></x-ui>).</li>
+  <li>On Android and in the desktop app a reminder also goes off without a connection: the app already has it. In the browser the notification comes from your server.</li>
+  <li>The desktop app only shows reminders while Tickory is running (also in the notification area). If the monitor is off, it does not turn on by itself: the pop-up is there when you come back.</li>
+  <li>Your reminders are private: nobody else sees them, not even the people you share projects with.</li>
+</ul>

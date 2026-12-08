@@ -64,6 +64,7 @@ import io.github.wnijhof.tickory.store.Prefs
 import io.github.wnijhof.tickory.store.ShareStore
 import io.github.wnijhof.tickory.store.TokenVault
 import io.github.wnijhof.tickory.reminders.AlarmScheduler
+import io.github.wnijhof.tickory.reminders.AlertAlarm
 import io.github.wnijhof.tickory.reminders.Background
 import io.github.wnijhof.tickory.reminders.Notifications
 import io.github.wnijhof.tickory.reminders.ReminderEngine
@@ -880,6 +881,30 @@ class MainActivity : ComponentActivity() {
             Intent(Settings.ACTION_CHANNEL_NOTIFICATION_SETTINGS)
                 .putExtra(Settings.EXTRA_APP_PACKAGE, packageName)
                 .putExtra(Settings.EXTRA_CHANNEL_ID, Notifications.URGENT_CHANNEL_ID),
+        )
+    }
+
+    /** Android 14 en nieuwer: "Schermvullende meldingen" voor deze app (de pop-up van een losse herinnering). Ouder: niet nodig. */
+    fun openFullScreenSettings() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+            startSettings(Intent(Settings.ACTION_MANAGE_APP_USE_FULL_SCREEN_INTENT, Uri.fromParts("package", packageName, null)))
+        } else {
+            openAlertChannelSettings()
+        }
+    }
+
+    /** "Weergeven over andere apps": dan komt de pop-up ook naar voren als je de telefoon gebruikt. */
+    fun openOverlaySettings() {
+        startSettings(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.fromParts("package", packageName, null)))
+    }
+
+    /** Het kanaal van de pop-ups (geluid, trillen, Niet storen negeren). */
+    fun openAlertChannelSettings() {
+        AlertAlarm.ensureChannel(this)
+        startSettings(
+            Intent(Settings.ACTION_CHANNEL_NOTIFICATION_SETTINGS)
+                .putExtra(Settings.EXTRA_APP_PACKAGE, packageName)
+                .putExtra(Settings.EXTRA_CHANNEL_ID, AlertAlarm.CHANNEL_ID),
         )
     }
 

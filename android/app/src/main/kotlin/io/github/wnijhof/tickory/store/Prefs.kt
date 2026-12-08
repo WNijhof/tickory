@@ -45,6 +45,19 @@ class Prefs(context: Context) {
         get() = prefs.getBoolean(KEY_URGENT, false)
         set(value) = prefs.edit { putBoolean(KEY_URGENT, value) }
 
+    /**
+     * Losse herinneringen (SPEC 5r) als pop-up over het scherm, ook over het vergrendelscherm en over andere apps (standaard aan, zoals in
+     * een herinneringen-app). Uit: alleen de melding (die het scherm wel aanzet).
+     */
+    var alertPopup: Boolean
+        get() = prefs.getBoolean(KEY_ALERT_POPUP, true)
+        set(value) = prefs.edit { putBoolean(KEY_ALERT_POPUP, value) }
+
+    /** Het geluid van een losse herinnering blijft herhalen tot je reageert (standaard uit: één keer, zoals een melding). */
+    var alertInsistent: Boolean
+        get() = prefs.getBoolean(KEY_ALERT_INSISTENT, false)
+        set(value) = prefs.edit { putBoolean(KEY_ALERT_INSISTENT, value) }
+
     fun setServer(origin: String, isLocal: Boolean) = prefs.edit {
         putString(KEY_ORIGIN, origin)
         putBoolean(KEY_LOCAL, isLocal)
@@ -63,5 +76,7 @@ class Prefs(context: Context) {
         const val KEY_EXPIRED = "session_expired"
         const val KEY_TOKEN = "session_token_encrypted"
         const val KEY_URGENT = "urgent_reminders"
+        const val KEY_ALERT_POPUP = "alert_popup"
+        const val KEY_ALERT_INSISTENT = "alert_insistent"
     }
 }

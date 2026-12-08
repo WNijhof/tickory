@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- De kaart van de pop-up van een losse herinnering (AlertPopupActivity): rondom afgerond, in de kleur van het vlak. -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="rectangle">
+    <solid android:color="@color/quick_surface" />
+    <corners android:radius="24dp" />
+</shape>

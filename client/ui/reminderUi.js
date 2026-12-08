@@ -234,11 +234,27 @@ export function notificationsDialog({ store, actions, bridge, desktop = { availa
           s.urgent && (s.urgentBypassDnd
             ? h('p', { class: 'hint' }, t('notify.urgentDndOn'))
             : row(t('notify.urgentDndOff'), t('notify.androidSettings'), () => bridge.openUrgentSettings())));
+        // losse herinneringen (Herinneringen): als pop-up over het scherm, ook vergrendeld; wat Android daarvoor moet toestaan
+        const popupOn = s?.alertPopup !== false;
+        const alertBox = bridge.canAlertPopup() && s && h('div', { class: 'urgent-reminders alert-device', dataset: { fk: 'notify-alerts' } },
+          h('h3', { class: 'subheading' }, t('notify.alertsTitle')),
+          h('label', { class: 'check-row' },
+            h('input', { type: 'checkbox', checked: popupOn, dataset: { fk: 'notify-alert-popup' }, onchange: (e) => { bridge.setAlertPopup(e.target.checked); drawDevice(); } }),
+            t('notify.alertPopup')),
+          h('p', { class: 'hint' }, t('notify.alertPopupHint')),
+          popupOn && s.alertFullScreen === false && row(t('notify.alertNoFullScreen'), t('notify.alertAllow'), () => bridge.openAlertSettings('fullscreen')),
+          popupOn && s.alertOverlay === false && row(t('notify.alertNoOverlay'), t('notify.alertAllow'), () => bridge.openAlertSettings('overlay')),
+          h('label', { class: 'check-row' },
+            h('input', { type: 'checkbox', checked: Boolean(s.alertInsistent), dataset: { fk: 'notify-alert-insistent' }, onchange: (e) => { bridge.setAlertInsistent(e.target.checked); drawDevice(); } }),
+            t('notify.alertInsistent')),
+          h('div', { class: 'dialog-buttons dialog-buttons-start' },
+            h('button', { type: 'button', class: 'button button-small', dataset: { fk: 'notify-alert-channel' }, onclick: () => bridge.openAlertSettings('channel') }, t('notify.alertSound'))));
         replace(device,
           h('p', { class: 'hint' }, t('notify.androidInfo')),
           s && problems.length === 0 && h('p', { class: 'hint' }, t('notify.androidOk')),
           problems,
           urgent,
+          alertBox,
           s?.appVersion && h('p', { class: 'hint' }, t('notify.androidVersion', { version: s.appVersion })));
         return;
       }
@@ -252,7 +268,17 @@ export function notificationsDialog({ store, actions, bridge, desktop = { availa
           prefs && prefs.stayInTray === false && h('p', { class: 'hint hint-bad', dataset: { fk: 'notify-desktop-tray' } }, t('notify.desktopNoTray')),
           can && h('div', { class: 'dialog-buttons dialog-buttons-start' },
             h('button', { type: 'button', class: 'button', dataset: { fk: 'notify-desktop-test' }, onclick: desktopTest }, t('notify.test')),
-            h('button', { type: 'button', class: 'button', dataset: { fk: 'notify-desktop-windows' }, onclick: () => desktop.openNotificationSettings() }, t('notify.desktopWindows'))));
+            h('button', { type: 'button', class: 'button', dataset: { fk: 'notify-desktop-windows' }, onclick: () => desktop.openNotificationSettings() }, t('notify.desktopWindows'))),
+          // losse herinneringen (Herinneringen): als pop-up bovenop al je vensters, zoals een herinneringen-app (vanaf 0.14)
+          prefs && desktop.canAlertPopup?.() && [
+            h('h3', { class: 'subheading' }, t('notify.alertsTitle')),
+            h('label', { class: 'check-row' },
+              h('input', { type: 'checkbox', checked: prefs.alertPopup !== false, dataset: { fk: 'notify-desktop-alert-popup' }, onchange: async (e) => { await desktop.setAlertPopup(e.target.checked); drawDevice(); } }),
+              t('notify.desktopAlertPopup')),
+            h('p', { class: 'hint' }, t('notify.desktopAlertPopupHint')),
+            h('div', { class: 'dialog-buttons dialog-buttons-start' },
+              h('button', { type: 'button', class: 'button button-small', dataset: { fk: 'notify-desktop-alert-test' }, onclick: () => desktop.testAlert() }, t('notify.desktopAlertTest'))),
+          ]);
         return;
       }
       if (!pushClient.supported) {

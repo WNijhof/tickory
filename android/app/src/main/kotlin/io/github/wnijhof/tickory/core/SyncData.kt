@@ -22,16 +22,26 @@ data class ReminderInfo(
     val trigger: String? = null,
 )
 
-data class SyncSnapshot(val tasks: List<TaskInfo>, val reminders: List<ReminderInfo>, val places: List<PlaceInfo> = emptyList()) {
-    /** De taken die nu open staan (niet afgevinkt, niet verwijderd). */
-    fun activeTaskIds(): Set<String> = tasks.filter { !it.checked && !it.deleted }.mapTo(HashSet()) { it.id }
+data class SyncSnapshot(
+    val tasks: List<TaskInfo>,
+    val reminders: List<ReminderInfo>,
+    val places: List<PlaceInfo> = emptyList(),
+    /** Losse herinneringen (SPEC 5r): de regels; de keren rekent de planner zelf uit (zie AlertReminders). */
+    val alerts: List<AlertInfo> = emptyList(),
+) {
+    /** De taken die nu open staan (niet afgevinkt, niet verwijderd), en de losse herinneringen die nog lopen (als alert_<id>). */
+    fun activeTaskIds(): Set<String> {
+        val out = tasks.filter { !it.checked && !it.deleted }.mapTo(HashSet()) { it.id }
+        for (a in alerts) if (!a.deleted && !a.done) out.add(AlertReminders.taskIdFor(a.id))
+        return out
+    }
 
     /** Alleen wat nodig is om te plannen: de herinneringen die nog bestaan en de taken waar ze bij horen. */
     fun trimmed(): SyncSnapshot {
         val liveReminders = reminders.filter { !it.deleted }
         val wanted = liveReminders.mapTo(HashSet()) { it.taskId }
         val wantedPlaces = liveReminders.filter { it.type == GeoReminders.TYPE }.mapNotNullTo(HashSet()) { it.placeId }
-        return SyncSnapshot(tasks.filter { it.id in wanted && !it.deleted }, liveReminders, places.filter { it.id in wantedPlaces && !it.deleted })
+        return SyncSnapshot(tasks.filter { it.id in wanted && !it.deleted }, liveReminders, places.filter { it.id in wantedPlaces && !it.deleted }, alerts.filter { !it.deleted && !it.done })
     }
 
     companion object {
@@ -125,7 +135,23 @@ object SyncParser {
                 noteReminders.add(ReminderInfo(NoteReminders.reminderIdFor(id, floating), taskId, "absolute", null, floating))
             }
         }
-        return SyncSnapshot(tasks + noteTasks, reminders + noteReminders, places)
+        // Losse herinneringen (optioneel: een oudere server kent ze niet). Alleen de regels; de keren rekent de planner uit. Een
+        // herinnering is privé, maar voor de zekerheid alleen die van jezelf. Labels als namen, voor in de pop-up.
+        val labelNames = HashMap<String, String>()
+        for (entry in root.list("labels") ?: emptyList()) {
+            val o = Json.asObject(entry) ?: continue
+            val id = o.text("id") ?: continue
+            if (!o.flag("is_deleted")) labelNames[id] = o.text("name").orEmpty()
+        }
+        val alerts = ArrayList<AlertInfo>()
+        for (entry in root.list("alerts") ?: emptyList()) {
+            val o = Json.asObject(entry) ?: continue
+            if (o.text("id")?.let { Ids.isSafeId(AlertReminders.reminderIdFor(it, "2000-01-01T00:00", true)) } != true) continue
+            val owner = o.text("owner_id")
+            if (me != null && owner != null && owner != me) continue
+            alerts.add(AlertRules.fromJson(o, labelNames) ?: continue)
+        }
+        return SyncSnapshot(tasks + noteTasks, reminders + noteReminders, places, alerts)
     }
 
     /** De uitkomst van het commando met dit [uuid]. */

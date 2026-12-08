@@ -418,6 +418,31 @@ export function createActions(store, { requestSync = () => {}, makeId = newId, m
     restoreNote: (id) => send([{ type: 'note_update', args: { id, trashed_at: null } }]),
     /** Definitief verwijderen. */
     deleteNotes: (ids) => send(ids.map((id) => ({ type: 'note_delete', args: { id } }))),
+
+    // ---- losse herinneringen (privé, zie SPEC 5r en core/alerts.js) ----
+    /**
+     * Maakt een herinnering; geeft het id terug. `at` is een zwevend tijdstip ('YYYY-MM-DDTHH:MM'); wat niet is opgegeven, krijgt de
+     * standaard (geen herhaling, geen einddatum, geen vooraankondiging, geen labels).
+     */
+    async addAlert({ title = '', description = '', at, repeat = null, until = null, advance = null, labels = [] }) {
+      const id = makeId();
+      const args = { id, at };
+      if (title) args.title = title;
+      if (description) args.description = description;
+      if (repeat) args.repeat = repeat;
+      if (repeat && until) args.until = until;
+      if (advance) args.advance = advance;
+      if (labels.length > 0) args.labels = labels;
+      await send([{ type: 'alert_add', args }]);
+      return id;
+    },
+    updateAlert: (id, changes) => send([{ type: 'alert_update', args: { id, ...changes } }]),
+    /** Klaar: hij gaat niet meer af (ook niet als herhaling), op al je apparaten. Weer aanzetten met reopenAlert. */
+    completeAlert: (id, now = new Date()) => send([{ type: 'alert_update', args: { id, done_at: now.toISOString() } }]),
+    reopenAlert: (id) => send([{ type: 'alert_update', args: { id, done_at: null } }]),
+    /** De eerstvolgende keer overslaan: `skipUntil` uit core/alerts.js (skipNext). */
+    skipAlertUntil: (id, skipUntil) => send([{ type: 'alert_update', args: { id, skip_until: skipUntil } }]),
+    deleteAlerts: (ids) => send(ids.map((id) => ({ type: 'alert_delete', args: { id } }))),
     /**
      * Hernoemt een label. Labelnamen zijn uniek per eigenaar en niet hoofdlettergevoelig; de server weigert een dubbele naam
      * met DUPLICATE. Hier wordt dat vooraf gecontroleerd: dan komt er een fout terug en wordt er niets verstuurd.

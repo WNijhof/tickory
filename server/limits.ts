@@ -27,6 +27,8 @@ export const LIMITS = {
   tasksPerTemplate: 1000,
   /** Notities per gebruiker (ook die in het archief of de prullenbak). */
   notesPerUser: 10_000,
+  /** Losse herinneringen per gebruiker (ook die bij Voltooid; gelijk aan MAX_ALERTS_PER_USER in shared/alerts.js). */
+  alertsPerUser: 5_000,
   /** Foto's en geluidsfragmenten per notitie (gelijk aan MAX_FILES_PER_NOTE in shared/notes.js). */
   filesPerNote: 20,
   /** Met hoeveel mensen één notitie gedeeld kan worden. */
