@@ -6,7 +6,7 @@
 #   - Gradle zelf staat in gradle/wrapper/gradle-wrapper.properties (9.9.2).
 [versions]
 agp = "9.5.3"
-kotlin = "2.4.21"
+kotlin = "2.5.0"
 androidxCore = "1.19.1"
 androidxActivity = "1.13.0"
 androidxWork = "2.12.0"
