@@ -2,7 +2,7 @@ manifestVersion: 1
 id: tickory
 category: files
 name: Tickory
-version: "0.14.2"
+version: "0.14.3"
 tagline: Your own to-do list and notes, a free Todoist alternative
 description: >-
   Tickory is a to-do list and notes app you host yourself: for you, your family or a small team.
@@ -17,9 +17,8 @@ description: >-
 
   Sign in with the username "umbrel" and the password shown here; you create the other accounts in the app.
 releaseNotes: >-
-  Ticking off a task is much faster: the task is gone in a fifth of a second. In the Android app the small Add task
-  window stays open after adding, so you can type the next task straight away, and the small windows open and close
-  faster.
+  "Sync now" in Settings now really updates: in the Android app it installs the newer app of your server right
+  away, and it always says what happened.
 developer: WNijhof
 website: https://wnijhof.github.io/tickory/en/
 dependencies: []

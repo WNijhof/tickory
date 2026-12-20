@@ -1,0 +1,1 @@
+- "Nu bijwerken" in Instellingen werkt de app meteen bij naar de versie van je server, ook als je hem gebruikt, en zegt wat er gebeurde.

@@ -1,0 +1,1 @@
+- "Sync now" in Settings updates the app right away to the version of your server, also while you use it, and says what happened.
