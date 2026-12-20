@@ -39,6 +39,9 @@ import java.security.MessageDigest
  * oudere Android, of als Android toch iets wil vragen (de eerste keer "Apps van deze bron toestaan"), komt er één melding: tik erop om
  * bij te werken. Gaat het niet (een build van F-Droid of een zelfgebouwde app heeft een andere handtekening), dan blijft het bij de
  * melding in de app zelf (Instellingen, een nieuwere app), zoals voorheen.
+ *
+ * "Nu bijwerken" in Instellingen ([updateNow]) doet hetzelfde meteen: zonder het halfuur en de wachttijden na een mislukte poging, en
+ * ook als de app in beeld is (je vroeg erom; Android sluit de app dan even). Daarna komt een melding om Tickory weer te openen.
  */
 object AppUpdater {
     private const val TAG = "TickoryUpdate"
@@ -51,41 +54,81 @@ object AppUpdater {
     /** Kan deze build zichzelf bijwerken? Niet bij het ontwikkelen (debug) en niet als het bij het bouwen is uitgezet (F-Droid). */
     val enabled: Boolean get() = BuildConfig.SELF_UPDATE && !BuildConfig.DEBUG
 
+    /**
+     * De uitkomst van [updateNow], voor de melding in de app. [state] is een van de constanten hieronder; [version] de versie waar het
+     * om gaat (de nieuwe, of bij [LATEST] die van de app), [server] de versie van de server.
+     */
+    data class NowResult(val state: String, val version: String? = null, val server: String? = null)
+
+    const val LATEST = "latest"
+    const val INSTALLING = "installing"
+    const val NO_APK = "no_apk"
+    const val OTHER_SIGNER = "other_signer"
+    const val DISABLED = "disabled"
+    const val OFFLINE = "offline"
+    const val FAILED = "failed"
+
+    /** Hoe lang de melding "wordt bijgewerkt" in beeld staat voordat Android de app sluit om bij te werken. */
+    @Volatile
+    var pauseBeforeInstallMs: Long = 1_500
+
     /** Na de verversing op de achtergrond: kijken en zo nodig bijwerken. Gooit nooit; een fout is hooguit een regel in het log. */
     fun maybeUpdate(context: Context) {
         try {
-            run(context.applicationContext)
+            run(context.applicationContext, forced = false) {}
         } catch (e: Exception) {
             Log.w(TAG, "bijwerken mislukt: ${e.javaClass.simpleName}")
         }
     }
 
-    private fun run(app: Context) {
-        if (!enabled || !Session.isActive(app)) return
+    /**
+     * "Nu bijwerken": meteen kijken en zo nodig installeren, ook met de app in beeld. Niet op de hoofddraad aanroepen (netwerk).
+     * [onInstalling] hoort het vlak voordat Android de app sluit om bij te werken; daarna komt er geen uitkomst meer.
+     */
+    fun updateNow(context: Context, onInstalling: (NowResult) -> Unit): NowResult = try {
+        run(context.applicationContext, forced = true, onInstalling)
+    } catch (e: Exception) {
+        Log.w(TAG, "nu bijwerken mislukt: ${e.javaClass.simpleName}")
+        NowResult(FAILED)
+    }
+
+    private fun run(app: Context, forced: Boolean, onInstalling: (NowResult) -> Unit): NowResult {
+        if (!enabled) return NowResult(DISABLED)
+        if (!Session.isActive(app)) return NowResult(FAILED)
         val prefs = Prefs(app)
-        if (prefs.cleartextToInternet) return
-        val origin = prefs.serverOrigin ?: return
+        if (prefs.cleartextToInternet) return NowResult(FAILED)
+        val origin = prefs.serverOrigin ?: return NowResult(FAILED)
         val store = UpdateStore(app)
         var state = store.state
         val now = AppClock.now()
         cleanup(app)
-        if (!AppUpdate.shouldCheck(state, now)) return
+        if (!forced && !AppUpdate.shouldCheck(state, now)) return NowResult(LATEST)
         state = state.copy(checkedAt = now)
         store.state = state
-        val token = TokenVault.load(app) ?: return
+        val token = TokenVault.load(app) ?: return NowResult(FAILED)
         val client = ApiClient(origin, 10_000, 60_000, Session.userAgent)
-        val target = AppUpdate.target(client.serverVersion(token), BuildConfig.VERSION_NAME) ?: return
-        if (!AppUpdate.mayAttempt(state, target, now)) return
-        if (inUse(app)) {
-            store.state = state.copy(checkedAt = 0) // de volgende verversing opnieuw proberen, niet pas over een half uur
-            return
+        val server = client.serverVersion(token) ?: return NowResult(OFFLINE)
+        val target = AppUpdate.target(server, BuildConfig.VERSION_NAME) ?: return NowResult(LATEST, BuildConfig.VERSION_NAME, server)
+        if (target == state.skipVersion) return NowResult(OTHER_SIGNER, target, server)
+        if (!forced) {
+            if (!AppUpdate.mayAttempt(state, target, now)) return NowResult(FAILED, target, server)
+            if (inUse(app)) {
+                store.state = state.copy(checkedAt = 0) // de volgende verversing opnieuw proberen, niet pas over een half uur
+                return NowResult(FAILED, target, server)
+            }
         }
         val file = File(File(app.cacheDir, "update"), "tickory-$target.apk")
-        when (client.downloadTo(token, DOWNLOAD_PATH, file, AppUpdate.MAX_APK_BYTES)) {
+        when (val download = client.downloadTo(token, DOWNLOAD_PATH, file, AppUpdate.MAX_APK_BYTES)) {
             is DownloadResult.Ok -> Unit
             else -> { // de server geeft hem (nog) niet: UPDATE_CHECK=0, nog niet bij de release, geen verbinding
                 store.state = AppUpdate.failed(state, target, now)
-                return
+                val why = when {
+                    download is DownloadResult.NotFound -> NO_APK
+                    download is DownloadResult.Failed && download.status == 0 -> OFFLINE
+                    download is DownloadResult.Failed && download.status in 500..599 -> NO_APK // de server kon hem niet bij GitHub halen
+                    else -> FAILED
+                }
+                return NowResult(why, target, server)
             }
         }
         try {
@@ -94,20 +137,27 @@ object AppUpdater {
                 Check.OTHER_SIGNER -> {
                     Log.i(TAG, "de app van de server heeft een andere handtekening: niet bijwerken naar $target")
                     store.state = state.copy(skipVersion = target)
-                    return
+                    return NowResult(OTHER_SIGNER, target, server)
                 }
                 Check.WRONG -> {
                     store.state = AppUpdate.failed(state, target, now)
-                    return
+                    return NowResult(FAILED, target, server)
                 }
             }
-            if (inUse(app)) { // intussen geopend
+            if (!forced && inUse(app)) { // intussen geopend
                 store.state = state.copy(checkedAt = 0)
-                return
+                return NowResult(FAILED, target, server)
             }
             // telt als poging: lukt het, dan draait straks de nieuwe versie; wacht Android op een tik, dan niet elk kwartier opnieuw
             store.state = AppUpdate.failed(state, target, now)
+            val result = NowResult(INSTALLING, target, server)
+            if (forced) {
+                store.requestedVersion = target // na het bijwerken een melding om Tickory weer te openen (zie updated)
+                onInstalling(result)
+                Thread.sleep(pauseBeforeInstallMs)
+            }
             install(app, file, target)
+            return result
         } finally {
             file.delete()
         }
@@ -230,6 +280,42 @@ object AppUpdater {
     fun clearNotice(context: Context) {
         NotificationManagerCompat.from(context.applicationContext).cancel(NOTIFICATION_ID)
     }
+
+    /**
+     * Bijgewerkt (de nieuwe versie draait). Vroeg je er zelf om met "Nu bijwerken", dan heeft Android de app daarvoor gesloten:
+     * één melding "Tickory is bijgewerkt", tikken opent de app weer. Bij het stille bijwerken op de achtergrond niet.
+     */
+    fun updated(context: Context) {
+        val app = context.applicationContext
+        clearNotice(app)
+        val store = UpdateStore(app)
+        val requested = store.requestedVersion ?: return
+        store.requestedVersion = null
+        if (requested != BuildConfig.VERSION_NAME) return
+        if (!NotificationManagerCompat.from(app).areNotificationsEnabled()) return
+        val manager = app.getSystemService(NotificationManager::class.java) ?: return
+        val channel = NotificationChannel(CHANNEL_ID, app.getString(R.string.channel_updates), NotificationManager.IMPORTANCE_DEFAULT)
+        channel.description = app.getString(R.string.channel_updates_description)
+        manager.createNotificationChannel(channel)
+        val launch = app.packageManager.getLaunchIntentForPackage(app.packageName) ?: return
+        val open = PendingIntent.getActivity(app, NOTIFICATION_ID, launch, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
+        val notification = NotificationCompat.Builder(app, CHANNEL_ID)
+            .setSmallIcon(R.drawable.ic_stat_reminder)
+            .setContentTitle(app.getString(R.string.update_done_title, requested))
+            .setContentText(app.getString(R.string.update_done_text))
+            .setContentIntent(open)
+            .setAutoCancel(true)
+            .setOnlyAlertOnce(true)
+            .build()
+        try {
+            NotificationManagerCompat.from(app).notify(NOTIFICATION_ID, notification)
+        } catch (e: SecurityException) {
+            Log.w(TAG, "melding tonen mislukt")
+        }
+    }
+
+    /** Wachtte het bijwerken waar je zelf om vroeg op een tik van Android (en staat de app nog in beeld)? Dan meteen dat scherm. */
+    fun requestedNow(context: Context, version: String): Boolean = UpdateStore(context.applicationContext).requestedVersion == version
 }
 
 /** Wat de app onthoudt over bijwerken (zie AppUpdate.State). Privé-opslag van de app, los van de rest. */
@@ -251,4 +337,9 @@ class UpdateStore(context: Context) {
             putInt("attempts", value.attempts)
             putString("skip_version", value.skipVersion)
         }
+
+    /** De versie waar je zelf om vroeg met "Nu bijwerken" (null: niets gevraagd); na het bijwerken weer leeg. */
+    var requestedVersion: String?
+        get() = prefs.getString("requested_version", null)
+        set(value) = prefs.edit { putString("requested_version", value) }
 }

@@ -12,6 +12,7 @@ import io.github.wnijhof.tickory.reminders.Notifications
 import io.github.wnijhof.tickory.store.Prefs
 import io.github.wnijhof.tickory.sync.Session
 import io.github.wnijhof.tickory.sync.SyncScheduler
+import io.github.wnijhof.tickory.update.AppUpdater
 
 /**
  * De brug tussen de web-app en Android: in de pagina bereikbaar als `window.TickoryAndroid`.
@@ -227,6 +228,19 @@ class WebBridge(private val activity: MainActivity) {
     fun openSignIn(url: String?) {
         if (!activity.isTrustedPage()) return
         activity.runOnUiThread { activity.openSignIn(url) }
+    }
+
+    /**
+     * "Nu bijwerken" in Instellingen: meteen bij de server kijken of er een nieuwere app is en die installeren (zie AppUpdater.updateNow).
+     * De uitkomst komt als voorval `tickory-app-update` in de pagina; bij "installing" sluit Android de app vlak daarna.
+     */
+    @JavascriptInterface
+    fun updateAppNow() {
+        if (!activity.isTrustedPage()) return
+        Background.executor.execute {
+            val result = AppUpdater.updateNow(app) { installing -> activity.runOnUiThread { activity.notifyAppUpdate(installing) } }
+            if (result.state != AppUpdater.INSTALLING) activity.runOnUiThread { activity.notifyAppUpdate(result) }
+        }
     }
 
     /** Terug naar het instelscherm, na bevestiging in een dialoog van Android. */

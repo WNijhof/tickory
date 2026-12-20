@@ -5,7 +5,7 @@
 // Een wijziging in de app is daardoor na de eerstvolgende keer openen actief.
 // Voeg je een bestand toe aan de app, zet het dan in SHELL (een test controleert dat de lijst compleet is).
 
-const CACHE = 'tickory-v170';
+const CACHE = 'tickory-v171';
 const SHELL = [
   '/',
   '/app.css',
@@ -159,6 +159,7 @@ const SHELL = [
   '/core/appUpdate.js',
   '/core/repeat.js',
   '/core/updates.js',
+  '/core/updateNow.js',
   '/core/reminderText.js',
   '/core/places.js',
   '/core/quickadd.js',

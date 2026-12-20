@@ -3,6 +3,9 @@
 // haalt die dan zelf op en plant de meldingen op het toestel in (zodat ze ook afgaan als de app dicht is).
 // In een gewone browser bestaat de brug niet en doen alle aanroepen hier niets.
 
+/** Het voorval waarmee de Android-app de uitkomst van "Nu bijwerken" doorgeeft (zie AppUpdateScript.kt). */
+export const APP_UPDATE_EVENT = 'tickory-app-update';
+
 /**
  * @param {object | undefined} [host] het object dat de Android-app aanbiedt (standaard `window.TickoryAndroid`)
  */
@@ -56,6 +59,29 @@ export function androidBridge(host = globalThis.window?.TickoryAndroid) {
     /** Het scherm van Android om iets toe te staan: 'fullscreen' (schermvullende meldingen), 'overlay' (over andere apps) of 'channel' (geluid). */
     openAlertSettings: (which) => call('openAlertSettings', String(which)),
     changeServer: () => call('changeServer'),
+    /** Kan de app zichzelf meteen bijwerken ("Nu bijwerken")? Een oudere versie van de app kan dat niet. */
+    canUpdateAppNow: () => typeof host?.updateAppNow === 'function',
+    /**
+     * "Nu bijwerken": de app kijkt meteen bij de server of er een nieuwere app is en installeert die. Het antwoord komt als voorval
+     * `tickory-app-update` op window, met `detail` { state, version, server } (zie core/updateNow.js); null als er niets terugkomt.
+     * Bij state 'installing' sluit Android de app vlak daarna.
+     * @returns {Promise<{ state: string, version: string | null, server: string | null } | null>}
+     */
+    updateAppNow(win = globalThis.window, timeoutMs = 120_000) {
+      return new Promise((resolve) => {
+        if (!win || typeof host?.updateAppNow !== 'function') { resolve(null); return; }
+        let timer = null;
+        const finish = (detail) => {
+          win.removeEventListener(APP_UPDATE_EVENT, onEvent);
+          clearTimeout(timer);
+          resolve(detail && typeof detail === 'object' ? detail : null);
+        };
+        const onEvent = (e) => finish(e.detail);
+        win.addEventListener(APP_UPDATE_EVENT, onEvent);
+        timer = setTimeout(() => finish(null), timeoutMs);
+        call('updateAppNow');
+      });
+    },
     /** Kan de app een bijlage zelf ophalen en aan een andere app geven? (Een oudere versie van de app kan dat niet.) */
     canOpenAttachments: () => typeof host?.openAttachment === 'function',
     /** Haalt een bijlage op en opent hem in een andere app (de app gebruikt zijn eigen sessietoken). */

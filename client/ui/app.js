@@ -53,6 +53,7 @@ import { accountDialog, adminDialog, loginDialog } from './accountDialogs.js';
 import { openShareDialog } from './shareDialog.js';
 import { openPendingInvite, takeInviteFromHash } from './inviteLinks.js';
 import { createUpdates } from './updates.js';
+import { updateNowMessage } from '../core/updateNow.js';
 import { planSectionKey, sectionMoveCommands } from '../core/sectionOrder.js';
 import { notificationsDialog } from './reminderUi.js';
 import { createAttachmentManager, IdbFiles, MemoryFiles } from '../core/attachments.js';
@@ -997,7 +998,7 @@ async function runSetting(choice, pane) {
     case 'productivity': navigate(productivityRoute(shownRoute())); return 'close';
     case 'help': navigate({ type: 'help' }); return 'close';
     case 'whatsnew': window.open(RELEASES_URL, '_blank', 'noopener'); return pane ? 'idle' : 'close';
-    case 'sync': sync.requestSync(0); return pane ? 'idle' : 'close';
+    case 'sync': void updateNow(); return pane ? 'idle' : 'close';
     case 'logout': logout(); return 'close';
     default: return 'close';
   }
@@ -1172,6 +1173,20 @@ async function finishSso(ret) {
     if (!(err instanceof ApiError)) return null; // geannuleerd bij het wisselen van account
     return fail(err.message);
   }
+}
+
+/**
+ * "Nu bijwerken" (Instellingen): meteen synchroniseren, de web-app laten kijken of er een nieuwe versie is (watchAppUpdate herlaadt
+ * dan zodra je niets aan het doen bent), en in de Android-app de app meteen bijwerken naar de versie van de server. Daarna een melding
+ * met wat er gebeurde (core/updateNow.js).
+ */
+async function updateNow() {
+  toast(t('updateNow.busy'));
+  navigator.serviceWorker?.getRegistration?.().then((r) => r?.update()).catch(() => { /* offline: later opnieuw */ });
+  const synced = await sync.syncNow().catch(() => false);
+  const app = bridge.canUpdateAppNow() ? await bridge.updateAppNow() : null;
+  const message = updateNowMessage(app, synced);
+  toast(message.text, { kind: message.error ? 'error' : undefined, timeout: message.error || app ? 10_000 : undefined });
 }
 
 async function logout() {

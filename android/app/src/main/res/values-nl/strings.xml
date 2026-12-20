@@ -403,6 +403,8 @@
     <string name="channel_updates_description">Als Tickory een tik nodig heeft om zichzelf bij te werken naar de versie van je server</string>
     <string name="update_ready_title">Tickory bijwerken naar %1$s</string>
     <string name="update_ready_text">Je server heeft een nieuwere versie. Tik om hem te installeren. Vraagt Android het, sta dan apps van deze bron toe: dan werkt Tickory zichzelf voortaan vanzelf bij.</string>
+    <string name="update_done_title">Tickory is bijgewerkt naar %1$s</string>
+    <string name="update_done_text">Tik om Tickory weer te openen.</string>
     <!-- Losse herinneringen (SPEC 5r): de pop-up en de melding (AlertPopupActivity, AlertAlarm) -->
     <string name="alert_channel">Herinneringen (pop-up)</string>
     <string name="alert_channel_description">Je herinneringen uit het onderdeel Herinneringen: zetten het scherm aan en komen als pop-up in beeld, met het wekkergeluid</string>

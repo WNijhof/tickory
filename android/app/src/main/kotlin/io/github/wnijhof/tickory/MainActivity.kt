@@ -71,6 +71,8 @@ import io.github.wnijhof.tickory.reminders.ReminderEngine
 import io.github.wnijhof.tickory.sync.Session
 import io.github.wnijhof.tickory.sync.SyncScheduler
 import io.github.wnijhof.tickory.sync.SyncWorker
+import io.github.wnijhof.tickory.update.AppUpdateScript
+import io.github.wnijhof.tickory.update.AppUpdater
 import java.io.ByteArrayInputStream
 import java.io.File
 import java.io.FileInputStream
@@ -427,6 +429,13 @@ class MainActivity : ComponentActivity() {
         val view = webView ?: return
         if (!pageReady || !ServerAddress.sameOrigin(view.url, origin)) return
         view.evaluateJavascript("window.dispatchEvent(new Event('tickory-android-status'));", null)
+    }
+
+    /** De uitkomst van "Nu bijwerken" als voorval `tickory-app-update` in de pagina (zie AppUpdateScript: alleen vaste woorden en versies). */
+    fun notifyAppUpdate(result: AppUpdater.NowResult) {
+        val view = webView ?: return
+        if (!pageReady || !ServerAddress.sameOrigin(view.url, origin)) return
+        view.evaluateJavascript(AppUpdateScript.event(result), null)
     }
 
     private inner class Client : WebViewClient() {

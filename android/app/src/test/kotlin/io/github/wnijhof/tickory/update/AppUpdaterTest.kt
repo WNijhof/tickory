@@ -78,5 +78,61 @@ class AppUpdaterTest {
         assertFalse(AppUpdater.enabled)
         AppUpdater.maybeUpdate(app) // doet niets en gooit niet
         assertTrue(app.packageManager.packageInstaller.mySessions.isEmpty())
+        // ook "Nu bijwerken" niet: dat zegt de app dan
+        var installing = false
+        assertEquals(AppUpdater.NowResult(AppUpdater.DISABLED), AppUpdater.updateNow(app) { installing = true })
+        assertFalse(installing)
+        assertTrue(app.packageManager.packageInstaller.mySessions.isEmpty())
+    }
+
+    @Test
+    fun `Nu bijwerken - wacht Android op een tik, dan meteen het scherm van Android en geen melding`() {
+        UpdateStore(app).requestedVersion = "0.14.3"
+        val confirm = Intent("android.content.pm.action.CONFIRM_INSTALL").setPackage("com.android.packageinstaller")
+        val result = Intent(app, InstallResultReceiver::class.java).setAction(AppUpdater.ACTION_RESULT)
+            .putExtra(AppUpdater.EXTRA_VERSION, "0.14.3")
+            .putExtra(PackageInstaller.EXTRA_STATUS, PackageInstaller.STATUS_PENDING_USER_ACTION)
+            .putExtra(Intent.EXTRA_INTENT, confirm)
+        InstallResultReceiver().onReceive(app, result)
+        val started = shadowOf(app).nextStartedActivity
+        assertEquals("android.content.pm.action.CONFIRM_INSTALL", started.action)
+        assertTrue(started.flags and Intent.FLAG_ACTIVITY_NEW_TASK != 0)
+        assertTrue(notifications.allNotifications.isEmpty())
+        // een andere versie dan gevraagd (het stille bijwerken op de achtergrond): gewoon de melding
+        InstallResultReceiver().onReceive(app, Intent(result).putExtra(AppUpdater.EXTRA_VERSION, "0.14.4"))
+        assertEquals("Tickory bijwerken naar 0.14.4", notifications.allNotifications.single().extras.getString("android.title"))
+    }
+
+    @Test
+    fun `Nu bijwerken - na het bijwerken een melding om Tickory weer te openen, alleen als je er zelf om vroeg`() {
+        // het stille bijwerken op de achtergrond: geen melding
+        AppUpdater.updated(app)
+        assertTrue(notifications.allNotifications.isEmpty())
+
+        UpdateStore(app).requestedVersion = BuildConfig.VERSION_NAME
+        AppUpdater.updated(app)
+        val shown = notifications.allNotifications.single()
+        assertEquals("Tickory is bijgewerkt naar ${BuildConfig.VERSION_NAME}", shown.extras.getString("android.title"))
+        assertEquals("Tik om Tickory weer te openen.", shown.extras.getString("android.text"))
+        assertEquals(app.packageName, shadowOf(shown.contentIntent).savedIntent.component?.packageName)
+        assertEquals("maar één keer", null, UpdateStore(app).requestedVersion)
+
+        // gevraagd naar een andere versie dan er nu draait (het bijwerken lukte niet): geen melding
+        app.getSystemService(NotificationManager::class.java).cancelAll()
+        UpdateStore(app).requestedVersion = "99.0.0"
+        AppUpdater.updated(app)
+        assertTrue(notifications.allNotifications.isEmpty())
+    }
+
+    @Test
+    fun `de uitkomst gaat als voorval naar de web-app, met alleen bekende woorden en versienummers`() {
+        assertEquals(
+            "window.dispatchEvent(new CustomEvent('tickory-app-update',{detail:{state:'installing',version:'0.14.3',server:'0.14.3'}}));",
+            AppUpdateScript.event(AppUpdater.NowResult(AppUpdater.INSTALLING, "0.14.3", "v0.14.3")),
+        )
+        assertEquals(
+            "window.dispatchEvent(new CustomEvent('tickory-app-update',{detail:{state:'failed',version:null,server:null}}));",
+            AppUpdateScript.event(AppUpdater.NowResult("'};alert(1);//", "1.2.3'};alert(1)//", "x")),
+        )
     }
 }

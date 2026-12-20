@@ -121,6 +121,7 @@ description: The Tickory Android app: your own server in an app, with reminders 
   <li><strong>Android 8 to 11:</strong> Android does not let an app update itself silently. You get one notice for every new version; tap it and choose <em>Install</em>.</li>
   <li>The app only installs Tickory itself, exactly in the version of your server and signed with the <strong>same key</strong> as the app on your phone. An app from F-Droid or one you built yourself has a different key and therefore does not update itself.</li>
   <li>If the server has <code>UPDATE_CHECK=0</code> (no connection with GitHub), it does not pass on the app and you update the app yourself.</li>
+  <li><strong>No waiting:</strong> in <x-ui k="settings.title"></x-ui>, choose <x-ui k="settings.syncNow"></x-ui>. The app then checks right away whether your server has a newer app and installs it, also while you use the app: Tickory closes for a moment, and a notification <em>Tickory is updated</em> opens it again. If you already have the version of your server, the app says so; a newer app only comes once the server is updated.</li>
 </ul>
 <p>If GitHub has an even newer app than your server, the app shows that too: a notice once, and at the top of <x-ui k="settings.title"></x-ui> a line with <x-ui k="update.download"></x-ui>. You can always update yourself: install the new APK over the old one; your data stays. Android only updates an app if the new APK is signed with the <strong>same key</strong> as the old one.</p>
 <ul>

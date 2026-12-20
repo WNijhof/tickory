@@ -402,6 +402,8 @@
     <string name="channel_updates_description">When Tickory needs a tap to update itself to the version of your server</string>
     <string name="update_ready_title">Update Tickory to %1$s</string>
     <string name="update_ready_text">Your server has a newer version. Tap to install it. If Android asks, allow apps from this source: then Tickory updates itself from now on.</string>
+    <string name="update_done_title">Tickory is updated to %1$s</string>
+    <string name="update_done_text">Tap to open Tickory again.</string>
     <!-- Standalone reminders (SPEC 5r): the pop-up and the notification (AlertPopupActivity, AlertAlarm) -->
     <string name="alert_channel">Reminders (pop-up)</string>
     <string name="alert_channel_description">Your reminders from the Reminders section: turn the screen on and appear as a pop-up, with the alarm sound</string>

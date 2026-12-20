@@ -101,7 +101,8 @@ class SystemEventsReceiver : BroadcastReceiver() {
             if (Session.isActive(app) && (action == Intent.ACTION_BOOT_COMPLETED || action == Intent.ACTION_MY_PACKAGE_REPLACED)) {
                 SyncScheduler.start(app)
             }
-            if (action == Intent.ACTION_MY_PACKAGE_REPLACED) AppUpdater.clearNotice(app) // bijgewerkt: de melding "Tickory bijwerken" weg
+            // bijgewerkt: de melding "Tickory bijwerken" weg, en na "Nu bijwerken" een melding om de app weer te openen
+            if (action == Intent.ACTION_MY_PACKAGE_REPLACED) AppUpdater.updated(app)
         } catch (e: RuntimeException) {
             Log.e("TickorySystem", "opnieuw plannen na $action mislukt", e)
         }

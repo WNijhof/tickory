@@ -121,6 +121,22 @@ export async function settingsScenario(c: any) {
   assert.equal(await evaluate(`window.__opened[0]`), 'https://github.com/WNijhof/tickory/releases');
   await waitFor(`document.querySelector('dialog[open] .settings-pane [data-role="theme-choice"]') && document.querySelector('dialog[open] .settings-nav .is-current')?.dataset.value === 'appearance'`, 'Weergave blijft staan');
 
+  // ---- Nu bijwerken: synchroniseert en zegt wat er gebeurde (vroeger gebeurde er zichtbaar niets); het onderdeel blijft staan ----
+  await evaluate(`document.querySelectorAll('.toast-close').forEach((b) => b.click())`);
+  await evaluate(`document.querySelector('dialog[open] .settings-nav [data-fk="settings:sync"]').click()`);
+  await waitFor(`document.querySelector('#toasts .toast-text')?.textContent === 'Bijgewerkt.'`, 'de melding Bijgewerkt.');
+  assert.equal(await evaluate(`document.querySelector('dialog[open] .settings-nav .is-current')?.dataset.value`), 'appearance', 'Weergave blijft staan');
+  // in de Android-app: de app werkt zichzelf bij, en de melding zegt hoe het ging (hier een nagebootste app die al de versie van de server heeft)
+  const androidSays = await evaluate<string>(`(async () => {
+    const { androidBridge } = await import('/core/android.js');
+    const { updateNowMessage } = await import('/core/updateNow.js');
+    const fake = { updateAppNow() { setTimeout(() => window.dispatchEvent(new CustomEvent('tickory-app-update', { detail: { state: 'latest', version: '0.14.2', server: '0.14.2' } })), 1); } };
+    return updateNowMessage(await androidBridge(fake).updateAppNow(window), true).text;
+  })()`);
+  assert.match(androidSays, /^Bijgewerkt\. Je hebt de app van je server: 0\.14\.2\./);
+  await evaluate(`document.querySelectorAll('.toast-close').forEach((b) => b.click())`);
+  step('instellingen: Nu bijwerken synchroniseert en laat een melding zien; in de Android-app zegt die of de app is bijgewerkt');
+
   // ---- dicht, en weer bij het begin ----
   await evaluate(`document.querySelector('dialog[open] [data-fk="settings-close"]').click()`);
   await waitFor(`!document.querySelector('dialog[open]')`, 'instellingen dicht');
