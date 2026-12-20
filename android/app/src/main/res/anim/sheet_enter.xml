@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  De kleine vensters over het startscherm (Taak toevoegen, Notitie toevoegen, het venster van een taak, Herplannen) komen snel
+  omhoog: een kort stukje schuiven en invagen in 120 ms. Het oude Animation.InputMethod van Android duurde merkbaar langer.
+-->
+<set xmlns:android="http://schemas.android.com/apk/res/android"
+    android:duration="120"
+    android:interpolator="@android:interpolator/decelerate_cubic"
+    android:shareInterpolator="true">
+    <translate
+        android:fromYDelta="12%"
+        android:toYDelta="0" />
+    <alpha
+        android:fromAlpha="0"
+        android:toAlpha="1" />
+</set>

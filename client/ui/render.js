@@ -38,6 +38,10 @@ import { upcomingStyle, viewSwitch } from './viewSwitch.js';
 import { canEditProject } from '../core/access.js';
 import { withFrom } from '../core/backRoute.js';
 
+/** Afvinken: zo lang duren het vinkje en het vervagen (.task-completing in app.css), en daarna het dichtklappen van de regel (leaveRow). */
+const COMPLETE_MS = 100;
+const LEAVE_MS = 100;
+
 const sameRoute = (a, b) => a.type === b.type && (a.id ?? null) === (b.id ?? null);
 
 /** Functies die na elke keer tekenen van de zijbalk de plekken `{ search, extra }` mogen vullen (zie bovenaan). */
@@ -341,7 +345,7 @@ export function leaveRow(li) {
   const anim = li.animate([
     { height: `${height}px`, opacity: 0.35 },
     { height: '0px', opacity: 0, paddingTop: '0px', paddingBottom: '0px', borderBottomWidth: '0px' },
-  ], { duration: 180, easing: 'ease-in', fill: 'forwards' });
+  ], { duration: LEAVE_MS, easing: 'ease-in', fill: 'forwards' });
   return anim.finished.then(() => {}, () => {});
 }
 
@@ -390,7 +394,7 @@ export function bindList(container, handlers, pane = 'main') {
         // niet dichtklappen wat blijft staan: een terugkerende taak (met de volgende datum), of elke taak als de lijst afgevinkte taken toont
         if (!now.due?.recurrence && !handlers.keepsDone?.(pane)) await leaveRow(li);
         handlers.toggle(now);
-      }, 280);
+      }, COMPLETE_MS);
       return;
     }
     if (act === 'restore') handlers.restoreTask?.(task);

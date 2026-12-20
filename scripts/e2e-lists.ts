@@ -282,7 +282,7 @@ export async function listsScenario(c: any) {
     const aboveAt = await evaluate<number>(place(above));
     const belowAt = await evaluate<number>(place(below));
     await tick(gone);
-    await c.sleep(150);
+    await c.sleep(50); // vervagen en dichtklappen duren samen 200 ms (COMPLETE_MS + LEAVE_MS in ui/render.js)
     assert.equal(await evaluate(`Boolean([...document.querySelectorAll('#content .task')].find((l) => l.querySelector('.task-title').textContent === ${js(gone)})?.classList.contains('task-completing'))`), true, 'eerst vervaagt de regel');
     await waitFor(`![...document.querySelectorAll('#content .task .task-title')].some((e) => e.textContent === ${js(gone)})`, `${gone} is weg`);
     await c.sleep(100);

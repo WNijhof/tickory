@@ -68,6 +68,8 @@ import java.util.concurrent.Executor
  * Vandaag, Morgen en een prioriteit, en Toevoegen (of Enter). Plak je een lijst (meer regels), dan vraagt het venster of elke regel
  * een eigen taak wordt, net als de web-app; anders wordt het één taak met de regels achter elkaar.
  *
+ * Na Toevoegen blijft het venster open met een leeg veld voor de volgende taak; terug of ernaast tikken sluit het.
+ *
  * Toevoegen zet de taak in een wachtrij op het toestel (QuickAddStore) en laat de gewone verversing (SyncWorker) hem versturen:
  * met verbinding binnen een paar seconden, anders zodra er weer verbinding is. Wat de tekst wordt (datum, project, labels), beslist
  * de server met dezelfde herkenner als de web-app; tijdens het typen laat het venster dat zien als je verbinding hebt
@@ -364,10 +366,21 @@ class QuickAddActivity : ComponentActivity() {
         }
         QuickAddStore.clearDraft(app)
         SyncScheduler.refreshNow(app) // met verbinding gaat hij er nu meteen heen; anders zodra die er is
-        val message = getString(if (isOnline(app)) R.string.quick_added else R.string.quick_added_offline)
-        done = true
-        Toast.makeText(app, message, Toast.LENGTH_SHORT).show()
-        finish()
+        readyForNext(getString(if (isOnline(app)) R.string.quick_added else R.string.quick_added_offline))
+    }
+
+    /**
+     * Na toevoegen blijft het venster open voor de volgende taak, zoals bij Todoist: het veld wordt leeg (de focus en het toetsenbord
+     * blijven), project en dag blijven staan, de prioriteit begint opnieuw. "Toegevoegd" staat in het venster zelf; het verdwijnt bij
+     * de eerste letter van de volgende taak. Terug of ernaast tikken sluit het venster.
+     */
+    private fun readyForNext(message: String) {
+        handler.removeCallbacks(previewTask)
+        input.setText("")
+        priority = null
+        showPriority()
+        showStatus(message)
+        input.requestFocus()
     }
 
     private fun queued(text: String, token: String, now: Long) = QueuedQuickAdd(
@@ -419,10 +432,7 @@ class QuickAddActivity : ComponentActivity() {
         QuickAddStore.clearDraft(app)
         SyncScheduler.refreshNow(app)
         val n = lines.size
-        val message = resources.getQuantityString(if (isOnline(app)) R.plurals.quick_paste_done else R.plurals.quick_paste_done_offline, n, n)
-        done = true
-        Toast.makeText(app, message, Toast.LENGTH_SHORT).show()
-        finish()
+        readyForNext(resources.getQuantityString(if (isOnline(app)) R.plurals.quick_paste_done else R.plurals.quick_paste_done_offline, n, n))
     }
 
     /** Terug, of naast het venster getikt: niets toevoegen; staat er tekst, dan blijft die als concept staan (en dat zeggen we). */

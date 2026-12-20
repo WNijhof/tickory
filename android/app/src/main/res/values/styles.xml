@@ -64,4 +64,26 @@
         <item name="android:textSize">13sp</item>
         <item name="android:textStyle">bold</item>
     </style>
+    <!--
+      Snelle animaties. Animation.Tickory.Sheet: de kleine vensters over het startscherm (Theme.Tickory.QuickAdd) schuiven in 120 ms
+      omhoog en in 90 ms weg. Animation.Tickory.Screen: een scherm binnen de app (Theme.Tickory) opent en sluit even snel; het scherm
+      eronder blijft staan. Beide veel korter dan de standaardanimaties van Android.
+    -->
+    <style name="Animation.Tickory.Sheet" parent="@android:style/Animation">
+        <item name="android:windowEnterAnimation">@anim/sheet_enter</item>
+        <item name="android:windowExitAnimation">@anim/sheet_exit</item>
+        <!-- vanuit een widget of de tegel opent het venster als eigen taak (taskAffinity leeg): dan gelden deze -->
+        <item name="android:activityOpenEnterAnimation">@anim/sheet_enter</item>
+        <item name="android:activityCloseExitAnimation">@anim/sheet_exit</item>
+        <item name="android:taskOpenEnterAnimation">@anim/sheet_enter</item>
+        <item name="android:taskCloseExitAnimation">@anim/sheet_exit</item>
+        <item name="android:taskToFrontEnterAnimation">@anim/sheet_enter</item>
+        <item name="android:taskToBackExitAnimation">@anim/sheet_exit</item>
+    </style>
+    <style name="Animation.Tickory.Screen" parent="@android:style/Animation.Activity">
+        <item name="android:activityOpenEnterAnimation">@anim/screen_enter</item>
+        <item name="android:activityOpenExitAnimation">@anim/hold</item>
+        <item name="android:activityCloseEnterAnimation">@anim/hold</item>
+        <item name="android:activityCloseExitAnimation">@anim/screen_exit</item>
+    </style>
 </resources>

@@ -179,7 +179,7 @@ class QuickAddActivityTest : WidgetTestBase() {
     // ---------- toevoegen ----------
 
     @Test
-    fun `toevoegen met verbinding - in de wachtrij met alles erbij, Toegevoegd, en het venster sluit, de verversing verstuurt hem`() {
+    fun `toevoegen met verbinding - in de wachtrij met alles erbij, Toegevoegd, het venster blijft open, de verversing verstuurt hem`() {
         server().use { server ->
             signIn(server.origin, data)
             val activity = open("werk").get()
@@ -187,8 +187,14 @@ class QuickAddActivityTest : WidgetTestBase() {
             activity.tomorrow.performClick()
             activity.setPriority(1)
             activity.add.performClick()
-            assertTrue(activity.isFinishing)
-            assertEquals("Toegevoegd", ShadowToast.getTextOfLatestToast())
+            assertFalse("het venster blijft open voor de volgende taak", activity.isFinishing)
+            assertEquals("Toegevoegd", activity.status.text.toString())
+            assertTrue(activity.status.isShown)
+            assertEquals("het veld is leeg", "", activity.input.text.toString())
+            assertTrue(activity.input.hasFocus())
+            assertEquals("het project blijft", "# Werk", activity.project.text.toString())
+            assertTrue("de dag blijft", activity.tomorrow.isChecked)
+            assertEquals("de prioriteit begint opnieuw", "Prioriteit", activity.priority.text.toString())
             val item = QuickAddStore.queue(app).single()
             assertEquals("Tandarts bellen morgen 9 uur @bellen", item.text)
             assertEquals("werk", item.projectId)
@@ -214,7 +220,7 @@ class QuickAddActivityTest : WidgetTestBase() {
         val activity = open().get()
         activity.input.setText("Melk")
         activity.add.performClick()
-        assertEquals("Toegevoegd, wordt verstuurd zodra er verbinding is", ShadowToast.getTextOfLatestToast())
+        assertEquals("Toegevoegd, wordt verstuurd zodra er verbinding is", activity.status.text.toString())
         assertEquals(ListenableWorker.Result.retry(), worker().doWork())
         assertEquals(listOf("Melk"), QuickAddStore.queue(app).map { it.text })
         assertNull("Inbox: geen project-id, de server kiest de Inbox", QuickAddStore.queue(app).single().projectId)
@@ -226,27 +232,33 @@ class QuickAddActivityTest : WidgetTestBase() {
     }
 
     @Test
-    fun `Enter voegt toe en sluit het venster - er is geen Nog een toevoegen meer`() {
+    fun `na toevoegen meteen de volgende - Enter voegt toe, het venster blijft open, en ernaast tikken sluit zonder concept`() {
         signIn(withData = data)
-        val first = open().get()
-        first.input.setText("Een")
-        first.input.onEditorAction(EditorInfo.IME_ACTION_DONE)
-        assertTrue(first.isFinishing)
+        val activity = open("werk").get()
+        activity.today.performClick()
+        activity.setPriority(2)
+        activity.input.setText("Een")
+        activity.input.onEditorAction(EditorInfo.IME_ACTION_DONE)
+        assertFalse(activity.isFinishing)
+        assertEquals("", activity.input.text.toString())
 
-        val second = open("werk").get()
-        second.today.performClick()
-        second.setPriority(2)
-        second.input.setText("Twee")
-        second.add.performClick()
-        assertTrue("het venster sluit na toevoegen", second.isFinishing)
+        activity.input.setText("Twee")
+        assertFalse("bij de volgende taak gaat Toegevoegd weg", activity.status.isShown)
+        activity.add.performClick()
+        assertFalse(activity.isFinishing)
         assertEquals(listOf("Een", "Twee"), QuickAddStore.queue(app).map { it.text })
-        assertEquals(listOf(null, 2), QuickAddStore.queue(app).map { it.priority })
-        assertEquals(listOf(null, "today"), QuickAddStore.queue(app).map { it.due })
+        assertEquals(listOf("werk", "werk"), QuickAddStore.queue(app).map { it.projectId })
+        assertEquals("de prioriteit geldt alleen voor de eerste", listOf(2, null), QuickAddStore.queue(app).map { it.priority })
+        assertEquals(listOf("today", "today"), QuickAddStore.queue(app).map { it.due })
         // zonder tekst doet Enter niets
-        val third = open().get()
-        third.input.onEditorAction(EditorInfo.IME_ACTION_DONE)
-        assertFalse(third.isFinishing)
+        activity.input.onEditorAction(EditorInfo.IME_ACTION_DONE)
         assertEquals(2, QuickAddStore.queue(app).size)
+        // leeg ernaast tikken: dicht, geen concept en geen melding
+        ShadowToast.reset()
+        activity.findViewById<View>(R.id.quick_root).performClick()
+        assertTrue(activity.isFinishing)
+        assertNull(ShadowToast.getTextOfLatestToast())
+        assertNull(QuickAddStore.draft(app, "user-anna-0001"))
     }
 
     /** Plakken zoals het toetsenbord of het menu Plakken het doet: tekst met regeleinden op de plek van de cursor. */
@@ -272,8 +284,9 @@ class QuickAddActivityTest : WidgetTestBase() {
         assertEquals("geen voorvertoning van de hele lijst als één taak", View.GONE, activity.findViewById<View>(R.id.quick_preview_scroll).visibility)
         dialog.getButton(android.content.DialogInterface.BUTTON_POSITIVE).performClick()
         idle()
-        assertTrue(activity.isFinishing)
-        assertEquals("3 taken toegevoegd, worden verstuurd zodra er verbinding is", ShadowToast.getTextOfLatestToast())
+        assertFalse(activity.isFinishing)
+        assertEquals("3 taken toegevoegd, worden verstuurd zodra er verbinding is", activity.status.text.toString())
+        assertEquals("", activity.input.text.toString())
         val queue = QuickAddStore.queue(app)
         assertEquals(listOf("Eieren kopen", "Brood", "Kaas morgen"), queue.map { it.text })
         assertEquals(listOf("werk"), queue.map { it.projectId }.distinct())

@@ -501,7 +501,7 @@ scherm, boven wat er al staat, zoals de widget van Todoist (`quickadd/QuickAddAc
 
 | Onderdeel | Keuze | Reden |
 |---|---|---|
-| Venster | Een eigen `ComponentActivity` met een doorzichtig thema (`Theme.Tickory.QuickAdd`: `windowIsTranslucent`, gedimde achtergrond, schuift omhoog als een toetsenbord), de inhoud een vlak onderaan met afgeronde hoeken; zonder Material Components | Geen WebView: het venster is er meteen, ook als de app niet draait, en werkt zonder verbinding. De gewone Android-onderdelen (`EditText`, `ToggleButton`, `Switch`, `PopupMenu`, `AlertDialog`) zijn genoeg, zonder extra bibliotheek |
+| Venster | Een eigen `ComponentActivity` met een doorzichtig thema (`Theme.Tickory.QuickAdd`: `windowIsTranslucent`, gedimde achtergrond, schuift in 120 ms omhoog en in 90 ms weg: `Animation.Tickory.Sheet`), de inhoud een vlak onderaan met afgeronde hoeken; zonder Material Components | Geen WebView: het venster is er meteen, ook als de app niet draait, en werkt zonder verbinding. De gewone Android-onderdelen (`EditText`, `ToggleButton`, `Switch`, `PopupMenu`, `AlertDialog`) zijn genoeg, zonder extra bibliotheek |
 | Taak en recente apps | `taskAffinity=""`, `excludeFromRecents`, `exported="false"` | Een eigen taak: het venster komt boven het startscherm en haalt de app niet naar voren; alleen de eigen widgets en de tegel kunnen het openen, met expliciete, onveranderlijke intenties |
 | Herkennen | De server (`POST /api/v1/quick-add`, SPEC.md 5i) met `parseQuickAdd` en `addTask` van de web-app | Eén herkenner (`client/core/quickadd.js` en `dateNl.js`), geen Kotlin-kopie die uit de pas loopt. Het venster stuurt alleen tekst, het gekozen project, Vandaag/Morgen en de prioriteit |
 | Zonder verbinding | Altijd eerst in een wachtrij op het toestel (`files/quickadd/queue.json`, atomair geschreven), dan versturen met de gewone verversing (`SyncWorker` → `sync/QuickAddSync`) | Eén weg, met en zonder verbinding; een herstart of een afgebroken verzoek laat niets vallen; het uuid blijft bij opnieuw proberen gelijk, dus de server maakt de taak één keer |
@@ -522,8 +522,9 @@ scherm, boven wat er al staat, zoals de widget van Todoist (`quickadd/QuickAddAc
    (je typte intussen verder) telt niet. Zonder verbinding, of als het niet lukt: geen voorvertoning.
 3. **Toevoegen** (de knop of Enter, ook van een los toetsenbord). De taak gaat in de wachtrij met `{uuid, tekst, project (null = Inbox),
    due (today/tomorrow), prioriteit, typed_at, tz, account, vingerafdruk van de aanmelding}`; `SyncScheduler.refreshNow` start de
-   verversing. Het venster zegt "Toegevoegd", of zonder netwerk "Toegevoegd, wordt verstuurd zodra er verbinding is", en sluit. Met
-   **Nog een toevoegen** blijft het open: het veld wordt leeg, project en dag blijven, de prioriteit begint opnieuw.
+   verversing. Het venster zegt "Toegevoegd", of zonder netwerk "Toegevoegd, wordt verstuurd zodra er verbinding is", in het venster
+   zelf, en blijft open voor de volgende taak, zoals bij Todoist: het veld wordt leeg (toetsenbord blijft omhoog), project en dag blijven,
+   de prioriteit begint opnieuw. Terug of ernaast tikken sluit het.
 4. **Versturen** (`QuickAddSync.flush`, na de afvink-wachtrij van de widgets). Per taak één verzoek, hooguit 25 per verversing:
    - gelukt (ook "met dit uuid al gelukt"): weg uit de wachtrij, en daarna ververst de verversing de widgets;
    - geweigerd (`FORBIDDEN`, `NOT_FOUND`, `LIMIT_REACHED`, `INVALID_ARG`, …) of een **oudere server** (404 zonder `quick_add`): weg, met een
@@ -552,7 +553,7 @@ naar Tickory): dat opent alleen het venster Taak toevoegen met tekst, en er word
 
 **Tests** (`core/QuickAddTest`, `sync/QuickAddSyncTest`, `quickadd/QuickAddActivityTest`, op een nagebootst Android): het venster opent
 met de focus in het veld, het project komt uit de widget of de vorige keer, Vandaag/Morgen/prioriteit, toevoegen met en zonder
-verbinding (en daarna versturen), Enter, Nog een toevoegen, het concept bij terug, ernaast tikken en de thuisknop, Openen in de app (en
+verbinding (en daarna versturen), Enter (het venster blijft open voor de volgende), het concept bij terug, ernaast tikken en de thuisknop, Openen in de app (en
 wat `MainActivity` ervan maakt), de voorvertoning (pas na het typen, alleen met verbinding), elke weigering als melding, een oudere
 server, `401`, tijdelijke fouten, de wachtrij na een herstart en per account, afmelden, veertien dagen, het manifest, 48 dp en de
 teksten. Een mutatietest (`.mut/mutate_kt.py`, niet in de repo) controleert dat de tests de regels van de wachtrij echt bewaken.
@@ -573,8 +574,8 @@ Niets hiervan is op een telefoon of emulator geprobeerd. Alleen daar te controle
 
 1. Tik op "+" in de widget Vandaag: komt het venster onderaan, met het toetsenbord omhoog, de knop Vandaag aan en de app niet geopend?
 2. Typ "Tandarts bellen morgen om 9 uur #Werk p1": verschijnen er na een halve seconde labels (morgen 09:00, #Werk, P1)? Tik Toevoegen:
-   "Toegevoegd", venster dicht, en binnen enkele seconden staat de taak in de widget en in de app?
-3. Zet "Nog een toevoegen" aan en voeg er twee toe met Enter: blijft het venster open, met hetzelfde project?
+   "Toegevoegd" in het venster, het veld leeg en klaar voor de volgende, en binnen enkele seconden staat de taak in de widget en in de app?
+3. Voeg er nog twee toe met Enter: blijft het venster open, met hetzelfde project? Tik ernaast: gaat het dicht?
 4. Vliegtuigmodus aan: voeg een taak toe ("…wordt verstuurd zodra er verbinding is"), herstart de telefoon, zet de modus uit: komt
    de taak aan, met de goede datum?
 5. Typ iets en tik ernaast: zegt het venster dat je tekst blijft, en staat die er bij de volgende keer nog?

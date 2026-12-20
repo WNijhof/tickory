@@ -1,0 +1,3 @@
+- Afvinken gaat veel sneller: de taak is binnen een vijfde seconde weg.
+- Het kleine venster Taak toevoegen blijft na toevoegen open, zodat je meteen de volgende taak typt.
+- De kleine vensters over het startscherm openen en sluiten sneller.

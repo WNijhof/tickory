@@ -1,0 +1,3 @@
+- Ticking off a task is much faster: the task is gone in a fifth of a second.
+- The small Add task window stays open after adding, so you can type the next task straight away.
+- The small windows over the home screen open and close faster.

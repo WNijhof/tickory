@@ -8,8 +8,8 @@ services:
       PROXY_AUTH_ADD: "false"
 
   web:
-    # bij het indienen: vastpinnen op de digest (ghcr.io/wnijhof/tickory:0.14.0@sha256:…)
-    image: ghcr.io/wnijhof/tickory:0.14.0
+    # bij het indienen: vastpinnen op de digest (ghcr.io/wnijhof/tickory:0.14.1@sha256:…)
+    image: ghcr.io/wnijhof/tickory:0.14.1
     user: "1000:1000"
     init: true
     restart: on-failure
