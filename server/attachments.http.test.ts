@@ -19,6 +19,8 @@ import { createSession, setPasswordCostForTests, updateUser } from './users.ts';
 import type { UserRow } from './users.ts';
 import { handleSync } from './sync.ts';
 import { Writable } from 'node:stream';
+import { setFlagsFromString } from 'node:v8';
+import { runInNewContext } from 'node:vm';
 import { cleanFileName } from '../shared/attachments.js';
 import type { Command } from './sync.ts';
 import { LIMITS } from './limits.ts';
@@ -585,8 +587,15 @@ test('de server blijft responsief tijdens een grote upload en leest het bestand 
   try {
     const total = 40_000_000;
     const chunk = randomBytes(64 * 1024);
-    const heapBefore = process.memoryUsage().heapUsed;
-    const rssBefore = process.memoryUsage().rss;
+    // Gemeten wordt wat er na een opruimbeurt (gc) nog vastgehouden wordt, op 90% van de upload: een server die het bestand inleest,
+    // houdt dan ruim 36 MB aan Buffers vast; een server die streamt, een paar stukken. Niet het werkgeheugen van het hele proces (rss)
+    // en niet de Buffers zonder opruimbeurt: die groeien ook bij een server die netjes streamt (V8 ruimt losse Buffers pas op bij
+    // zo'n 32 MB, en op Linux geeft de geheugenbeheerder vrijgekomen ruimte niet meteen terug), en zeggen dus niets over het inlezen.
+    setFlagsFromString('--expose-gc');
+    const gc = runInNewContext('gc') as () => void;
+    const held = () => { gc(); const m = process.memoryUsage(); return { buffers: m.arrayBuffers, heap: m.heapUsed }; };
+    const before = held();
+    let during: { buffers: number; heap: number } | null = null;
     const done = new Promise<number>((resolve, reject) => {
       const req = request({
         host: '127.0.0.1', port: w.port, method: 'POST', path: `/api/v1/attachments?id=groot-00000001&task_id=${w.T}`,
@@ -595,6 +604,7 @@ test('de server blijft responsief tijdens een grote upload en leest het bestand 
       req.on('error', reject);
       let sent = 0;
       const pump = () => {
+        if (!during && sent >= total * 0.9) during = held();
         while (sent < total) {
           const part = chunk.subarray(0, Math.min(chunk.length, total - sent));
           sent += part.length;
@@ -620,10 +630,11 @@ test('de server blijft responsief tijdens een grote upload en leest het bestand 
     const worst = Math.max(...times);
     assert.ok(worst < 750, `een /health-verzoek duurde ${Math.round(worst)} ms tijdens de upload`);
     assert.equal(statSync(join(w.dir, filesOnDisk(w.dir).map((f) => f.slice(0, 2))[0], filesOnDisk(w.dir)[0])).size, total);
-    // 40 MB geüpload; de heap en het werkgeheugen groeien niet met de bestandsgrootte mee
-    global.gc?.();
-    assert.ok(process.memoryUsage().rss - rssBefore < total, 'het werkgeheugen groeide net zo hard als het bestand');
-    assert.ok(process.memoryUsage().heapUsed - heapBefore < total / 2);
+    // 40 MB geüpload; wat de server vasthoudt, groeit niet met de bestandsgrootte mee (gecontroleerd door het inlezen opzettelijk in
+    // te bouwen: dan faalt deze test)
+    assert.ok(during, 'gemeten op 90% van de upload');
+    assert.ok(during.buffers - before.buffers < total / 4, `op 90% van de upload werd ${Math.round((during.buffers - before.buffers) / 1e6)} MB aan Buffers vastgehouden`);
+    assert.ok(during.heap - before.heap < total / 4, `op 90% van de upload werd ${Math.round((during.heap - before.heap) / 1e6)} MB op de heap vastgehouden`);
   } finally { await w.close(); }
 });
 
